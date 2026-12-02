@@ -52,7 +52,7 @@ canvas#res{width:100%;height:auto;border-radius:10px;border:1px solid var(--line
 .sum .nilai{background:var(--acc-l)}.sum .nilai b{color:var(--acc-d)}
 .sum .b b{color:var(--ok)}.sum .s b{color:var(--bad)}
 .check{font-size:13px;background:var(--warn-l);color:#7a4a05;border-radius:10px;padding:8px 10px;margin-top:8px}
-.keygrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:6px 10px}
+.keygrid{overflow-x:auto;padding-bottom:4px;display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:6px 10px}
 .krow{display:flex;align-items:center;gap:4px}
 .krow .no{width:26px;text-align:right;font-size:12px;color:var(--muted);font-weight:600;padding-right:2px}
 .krow button{flex:1;height:34px;border:1px solid var(--line);background:#fff;border-radius:8px;font:inherit;font-weight:700;font-size:13px;color:var(--muted);padding:0}
@@ -83,11 +83,10 @@ nav button.on{color:var(--acc)}
 #sheetPrev svg{width:100%;max-width:440px;height:auto;border:1px solid var(--line);background:#fff;display:block;margin:0 auto}
 #printArea{display:none}
 @media print{
-  @page{size:A4;margin:0}
-  html,body{background:#fff}
+  html,body{background:#fff;margin:0;padding:0}
   body>*:not(#printArea){display:none!important}
   #printArea{display:block!important}
-  #printArea svg{width:210mm;height:297mm;display:block}
+  #printArea svg{display:block}
 }
 
 .ptabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
@@ -96,6 +95,7 @@ nav button.on{color:var(--acc)}
 .ptabs small{font-weight:500;opacity:.8}
 [hidden]{display:none!important}
 </style>
+<style id="pgStyle"></style>
 </head>
 <body>
 <header>
@@ -211,7 +211,7 @@ nav button.on{color:var(--acc)}
     <h2>1. Cetak lembar jawaban (LJK)</h2>
     <label class="f" for="inFmt" style="margin-top:0">Ukuran LJK</label>
     <select id="inFmt">
-      <option value="half">Setengah A4 – 2 lembar per halaman A4 (maks. 50 soal)</option>
+      <option value="half">Setengah A4 – 2 lembar berdampingan di A4 landscape (maks. 50 soal)</option>
       <option value="a4">A4 penuh – 1 lembar per halaman (maks. 75 soal)</option>
     </select>
     <p class="muted" id="fmtInfo" style="margin:8px 0"></p>
@@ -263,9 +263,14 @@ nav button.on{color:var(--acc)}
     <h2>Tips memindai</h2>
     <ul style="margin:0;padding-left:20px" class="muted">
       <li>Letakkan LJK di meja rata, cahaya merata, hindari bayangan tangan.</li>
-      <li>Keempat kotak hitam harus terlihat; boleh miring atau terbalik.</li>
+      <li>Keempat kotak hitam harus terlihat; boleh miring atau terbalik. Pindai satu lembar (kiri atau kanan) per foto.</li>
       <li>Periksa lembar yang ditandai kuning (kosong/ganda) sebelum menyimpan.</li>
     </ul>
+  </div>
+
+  <div class="card" id="infoDev">
+    <h2>Info pengembang</h2>
+    <p class="muted" style="margin:0;font-size:11px">mamataansv4</p>
   </div>
 </section>
 </main>
@@ -366,8 +371,9 @@ const LS = {
 const LETTERS = ['A','B','C','D','E'];
 
 /* =====================================================================
-   Format lembar. Dua ukuran: A4 penuh, dan SETENGAH A4 (landscape 210 x 148,5 mm,
-   dicetak 2 lembar per halaman A4 lalu dipotong). Satuan mm.
+   Format lembar. Dua ukuran: A4 penuh (potret 210 x 297 mm), dan SETENGAH A4
+   (potret 148,5 x 210 mm; dicetak 2 lembar berdampingan kiri-kanan pada A4 LANDSCAPE
+   lalu dipotong di tengah). Satuan mm.
    Dipakai bersama oleh pencetak (SVG) dan pembaca (kamera) -> selalu sinkron.
    ===================================================================== */
 const FORMATS = {
@@ -382,17 +388,17 @@ const FORMATS = {
     lay:{ title:{x:105,y:24,fs:5.6,a:'middle'}, sub:{x:105,y:30,fs:3.4,a:'middle'},
           nama:{x:24,c:48,l1:52,l2:108,y:39,fs:4.2}, kelas:{y:48},
           abs:{x:133,y:33.2,fs:3.2,sfs:2.4,dx:0}, ins:{x:105,y:56.5,fs:2.7} } },
-  half:{ key:'half', W:210, H:148.5, maxN:50,
-    mk:{ size:8, inner:4.2, c:[[10,10],[200,10],[200,138.5],[10,138.5]] },
-    perCol:10, numW:6, cellW:5.6, rowH:7.5, gap:4, top:51,
-    reg:{ w:4.2, h:5.6 },
-    id:{ x0:120, cw:5.2, rows:[22,29], h:6.2, reg:{ w:4.2, h:5.0 } },
-    crop:{ x:8, y:14, w:194, h:116 },
-    ell:{ rx:2.5, ry:3.2, irx:2.5, iry:3 },
-    fs:{ num:3.2, let:3.8, dig:3.2, tick:14 },
+  half:{ key:'half', W:148.5, H:210, maxN:50,
+    mk:{ size:8, inner:4.2, c:[[10,10],[138.5,10],[138.5,200],[10,200]] },   // TL, TR, BR(berlubang), BL
+    perCol:17, numW:6, cellW:5.8, rowH:7, gap:5, top:72,
+    reg:{ w:4.4, h:5.2 },
+    id:{ x0:80, cw:5.2, rows:[50.5,57.5], h:6, reg:{ w:4.2, h:4.8 } },
+    crop:{ x:6, y:14, w:136.5, h:182 },
+    ell:{ rx:2.6, ry:3, irx:2.5, iry:2.8 },
+    fs:{ num:3.2, let:3.6, dig:3.2, tick:14 },
     lay:{ title:{x:18,y:19,fs:5,a:'start'}, sub:{x:18,y:24,fs:3,a:'start'},
-          nama:{x:18,c:36,l1:39,l2:98,y:32,fs:3.8}, kelas:{y:41},
-          abs:{x:120,y:19.5,fs:3,sfs:2.2,dx:17.5}, ins:{x:105,y:46.5,fs:2.5} } }
+          nama:{x:18,c:36,l1:39,l2:132,y:32,fs:3.8}, kelas:{y:40},
+          abs:{x:18,y:48,fs:3,sfs:2.2,dx:17.5}, ins:{x:74.25,y:68.5,fs:2.3} } }
 };
 let SPEC = FORMATS[LS.get('ljk.fmt','half')] || FORMATS.half;
 function useFmt(f){ SPEC = FORMATS[f] || FORMATS.half; return SPEC; }
@@ -495,13 +501,13 @@ function sheetSVG(N, judul){
   useFmt(S.fmt); N = Math.min(N, SPEC.maxN);
   return SVG_HEAD(SPEC.W, SPEC.H, SPEC.H) + sheetInner(N, judul) + `</svg>`;
 }
-/* halaman cetak A4: format setengah = 2 lembar identik atas-bawah + garis potong */
+/* halaman cetak: A4 penuh = potret 1 lembar; setengah A4 = A4 LANDSCAPE, 2 lembar identik kiri-kanan + garis potong */
 function printSVG(N, judul){
   useFmt(S.fmt); N = Math.min(N, SPEC.maxN);
   if(SPEC.key !== 'half') return SVG_HEAD(210, 297, 297) + sheetInner(N, judul) + `</svg>`;
   const inner = sheetInner(N, judul);
-  return SVG_HEAD(210, 297, 297) + `<g>${inner}</g><g transform="translate(0 148.5)">${inner}</g>` +
-    `<line x1="0" y1="148.5" x2="210" y2="148.5" stroke="#bbb" stroke-width=".2" stroke-dasharray="2 1.5"/></svg>`;
+  return SVG_HEAD(297, 210, 210) + `<g>${inner}</g><g transform="translate(148.5 0)">${inner}</g>` +
+    `<line x1="148.5" y1="0" x2="148.5" y2="210" stroke="#bbb" stroke-width=".2" stroke-dasharray="2 1.5"/></svg>`;
 }
 
 /* =====================================================================
@@ -713,7 +719,7 @@ function readId(g, W, H, Hm, sens){
 function analyzeCanvas(cv, N, sens){
   N = N || S.N; sens = sens == null ? S.sens : sens;
   const W = cv.width, H = cv.height;
-  const land0 = FORMATS[S.fmt].W > FORMATS[S.fmt].H;
+  const land0 = false;   // kedua format potret
   const ctx = cv.getContext('2d', { willReadFrequently:true });
   const img = ctx.getImageData(0, 0, W, H);
   const gray = grayFrom(img.data, W*H);
@@ -727,12 +733,11 @@ function analyzeCanvas(cv, N, sens){
   } else gs = gray;
   const det = detectMarkers(gs, sw, sh, land0);
   if(!det) return { ok:false, reason:'markers' };
-  /* format dikenali otomatis dari bentuk 4 kotak sudut: lebar>tinggi = setengah A4, selain itu A4 penuh */
-  let fmt = S.fmt;
-  if(det.orientOK){
-    const top = Math.hypot(det.pts[0][0]-det.pts[1][0], det.pts[0][1]-det.pts[1][1]), side = Math.hypot(det.pts[1][0]-det.pts[2][0], det.pts[1][1]-det.pts[2][1]);
-    fmt = top / side > 1 ? 'half' : 'a4';
-  }
+  /* format dikenali otomatis dari ukuran kotak sudut relatif terhadap lebar lembar (tak bergantung jarak/zoom):
+     A4 penuh: 8/182 = 0,044 ; setengah A4: 8/128,5 = 0,062  -> batas 0,051 */
+  const wTop = Math.hypot(det.pts[0][0]-det.pts[1][0], det.pts[0][1]-det.pts[1][1]), wBot = Math.hypot(det.pts[3][0]-det.pts[2][0], det.pts[3][1]-det.pts[2][1]);
+  const mSize = det.size.reduce((a, b) => a + b, 0) / 4;
+  const fmt = mSize / ((wTop + wBot) / 2) > 0.051 ? 'half' : 'a4';
   useFmt(fmt); N = Math.min(N, SPEC.maxN);
   const k = W / sw;
   const pts = det.pts.map((p,i) => refineCenter(gray, W, H, [p[0]*k, p[1]*k], det.size[i]*k*0.5));
@@ -1045,6 +1050,8 @@ function renderKey(){
   fixKey();
   $('#inUjian').value = S.ujian; $('#inN').value = S.N;
   const g = $('#keyGrid'); g.innerHTML = '';
+  const pc = FORMATS[S.fmt].perCol, nc = Math.ceil(S.N / pc);
+  g.style.gridAutoFlow = 'column'; g.style.gridTemplateRows = `repeat(${Math.min(pc, S.N)}, auto)`; g.style.gridTemplateColumns = `repeat(${nc}, minmax(132px, 1fr))`;
   for(let q = 0; q < S.N; q++){
     const row = document.createElement('div'); row.className = 'krow';
     row.innerHTML = `<span class="no">${q+1}</span>` + LETTERS.map(L => `<button data-q="${q}" data-l="${L}" class="${S.key[q] === L ? 'on' : ''}">${L}</button>`).join('');
@@ -1168,15 +1175,15 @@ window.addEventListener('online', () => { if(S.url && S.recs.some(r => !r.synced
 /* =====================================================================
    Tab Setelan
    ===================================================================== */
-function renderPrev(){ $('#sheetPrev').innerHTML = sheetSVG(S.N, S.ujian); }
+function renderPrev(){ $('#sheetPrev').innerHTML = printSVG(S.N, S.ujian); const v = $('#sheetPrev svg'); if(v) v.style.maxWidth = S.fmt === 'half' ? '680px' : '440px'; }
 function fmtInfo(){
   $('#inFmt').value = S.fmt;
   $('#fmtInfo').textContent = S.fmt === 'half'
-    ? 'Satu halaman A4 berisi 2 lembar yang sama (atas & bawah). Cetak skala 100% (jangan “fit to page”), lalu potong di garis putus-putus tengah. Tiap lembar punya 4 kotak hitam sendiri, jadi dibaca terpisah. Pemindai mengenali ukuran A4 penuh atau setengah A4 otomatis.'
+    ? 'Satu halaman A4 LANDSCAPE berisi 2 lembar yang sama (kiri & kanan). Di dialog cetak pilih kertas A4, orientasi landscape (diatur otomatis), skala 100% (jangan “fit to page”), lalu potong di garis putus-putus tengah. Tiap lembar punya 4 kotak hitam sendiri, jadi dibaca terpisah. Pemindai mengenali ukuran A4 penuh atau setengah A4 otomatis.'
     : 'Cetak di kertas A4 dengan skala 100% (jangan “fit to page”). Jumlah soal & nama ujian mengikuti tab Kunci.';
 }
 $('#inFmt').onchange = e => { S.fmt = e.target.value; fixKey(); persist(); fmtInfo(); renderKey(); updateBanner(); };
-$('#btnPrint').onclick = () => { $('#printArea').innerHTML = printSVG(S.N, S.ujian); setTimeout(() => window.print(), 80); };
+$('#btnPrint').onclick = () => { $('#pgStyle').textContent = S.fmt === 'half' ? '@page{size:A4 landscape;margin:0}' : '@page{size:A4 portrait;margin:0}'; $('#printArea').innerHTML = printSVG(S.N, S.ujian); setTimeout(() => window.print(), 80); };
 $('#gsShow').textContent = $('#gsCode').textContent;
 $('#btnCopyGs').onclick = async () => {
   const t = $('#gsCode').textContent;
