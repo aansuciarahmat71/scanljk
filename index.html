@@ -94,6 +94,15 @@ nav button.on{color:var(--acc)}
 .ptabs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .ptabs small{font-weight:500;opacity:.8}
 [hidden]{display:none!important}
+.anawrap{overflow-x:auto;margin:8px -4px}
+table.ana{border-collapse:collapse;width:100%;font-size:12px;min-width:700px}
+table.ana th,table.ana td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:center;white-space:nowrap}
+table.ana th{background:var(--bg);font-size:11px;color:var(--muted)}
+table.ana td.l{text-align:left;white-space:normal;min-width:160px;font-size:11.5px}
+table.ana td.key{background:var(--ok-l);font-weight:700}
+table.ana td.wk{background:var(--warn-l)}
+.tag{display:inline-block;padding:1px 6px;border-radius:6px;font-weight:600;font-size:11px}
+.tag.g{background:var(--ok-l);color:#0b6b2e}.tag.y{background:var(--warn-l);color:#7a4a05}.tag.r{background:var(--bad-l);color:#9b1c1c}
 </style>
 <style id="pgStyle"></style>
 </head>
@@ -201,6 +210,15 @@ nav button.on{color:var(--acc)}
       <button class="btn sm danger" id="btnClearAll">Hapus semua</button>
     </div>
     <p class="muted" id="syncInfo" style="margin:8px 0 0"></p>
+  </div>
+  <div class="card" id="anaCard" hidden>
+    <h2>Analisis butir soal</h2>
+    <div class="row" style="margin-top:0"><select id="anaUjian"></select><select id="anaPaket"></select></div>
+    <div class="stats" id="anaSum" style="margin-top:10px"></div>
+    <div id="anaMsg"></div>
+    <div class="anawrap"><table class="ana" id="anaTbl"></table></div>
+    <div class="row"><button class="btn sm" id="btnAnaCsv">Unduh CSV analisis butir</button></div>
+    <p class="muted" style="margin:8px 0 0"><b>P</b> = tingkat kesukaran (proporsi menjawab benar): &lt;0,30 sukar, 0,30–0,70 sedang, &gt;0,70 mudah. <b>D</b> = daya pembeda (27% kelompok atas − 27% kelompok bawah): ≥0,40 sangat baik, 0,30–0,39 baik, 0,20–0,29 cukup, &lt;0,20 jelek. <b>r</b> = korelasi butir-skor total. Kolom A–E = % siswa memilih tiap opsi (hijau = kunci, kuning = pengecoh dipilih &lt;5%). <b>KR-20</b> = reliabilitas tes (≥0,70 baik). Hasil lebih andal bila lembar ≥ 30.</p>
   </div>
   <div id="recList"></div>
 </section>
@@ -1101,6 +1119,97 @@ $('#btnClearKey').onclick = () => { if(confirm('Kosongkan kunci jawaban paket ' 
 $('#btnScanKey').onclick = () => { scanMode = 'kunci'; if(cur) closeResult(false); setTab('scan'); updateBanner(); toast('Mode kunci: pindai lembar yang sudah dijawab benar semua'); };
 
 /* =====================================================================
+   Analisis butir soal
+   ===================================================================== */
+const ANA = { u:'', p:0, last:null };
+const packOf = r => S.packs.find(p => p.nama === r.paket) || S.packs[0];
+const f2 = v => v == null ? '–' : (Math.round(v*100)/100).toFixed(2).replace(/\.?0+$/, m => m === '.00' ? '' : m);
+function katP(p){ return p < 0.30 ? 'Sukar' : p > 0.70 ? 'Mudah' : 'Sedang'; }
+function katD(d){ return d >= 0.40 ? 'Sangat baik' : d >= 0.30 ? 'Baik' : d >= 0.20 ? 'Cukup' : d >= 0 ? 'Jelek' : 'Negatif'; }
+function analyzeItems(L, key){
+  const n = L.length, K = key.length, idx = [];
+  key.forEach((k, i) => { if(k) idx.push(i); });
+  const tot = L.map(r => idx.reduce((t, i) => t + (r.ans[i] === key[i] ? 1 : 0), 0));
+  const order = tot.map((t, i) => i).sort((a, b) => tot[b] - tot[a]);
+  const g = Math.max(1, Math.round(0.27 * n)), up = order.slice(0, g), lo = order.slice(n - g);
+  const kk = idx.length, mean = tot.reduce((a, b) => a + b, 0) / n;
+  const varT = tot.reduce((a, t) => a + (t - mean) * (t - mean), 0) / n;
+  let spq = 0; const items = [];
+  idx.forEach(i => {
+    const c = { A:0, B:0, C:0, D:0, E:0, kosong:0, ganda:0 };
+    L.forEach(r => { const a = r.ans[i] || ''; if(a === '') c.kosong++; else if(a.includes('/')) c.ganda++; else c[a]++; });
+    const B = c[key[i]], P = B / n;
+    const Bu = up.filter(j => L[j].ans[i] === key[i]).length, Bl = lo.filter(j => L[j].ans[i] === key[i]).length, D = (Bu - Bl) / g;
+    let r = null;
+    if(varT > 0 && P > 0 && P < 1){
+      const mB = L.reduce((a, rr, j) => a + (rr.ans[i] === key[i] ? tot[j] : 0), 0) / B, mAll = mean;
+      r = (mB - mAll) / Math.sqrt(varT) * Math.sqrt(P / (1 - P));
+    }
+    spq += P * (1 - P);
+    const pct = {}; 'ABCDE'.split('').forEach(L2 => pct[L2] = c[L2] / n * 100);
+    const weak = 'ABCDE'.split('').filter(L2 => L2 !== key[i] && pct[L2] < 5);
+    const over = 'ABCDE'.split('').filter(L2 => L2 !== key[i] && c[L2] > c[key[i]]);
+    const notes = []; let dec;
+    if(D < 0){ dec = 'Periksa / buang'; notes.push('Daya pembeda negatif: cek kunci & redaksi soal'); }
+    else if(D < 0.20){ dec = 'Revisi'; notes.push('Daya pembeda rendah'); }
+    else if(P < 0.15 || P > 0.90){ dec = 'Revisi'; notes.push(P < 0.15 ? 'Terlalu sukar' : 'Terlalu mudah'); }
+    else dec = 'Diterima';
+    if(over.length){ notes.push('Pengecoh ' + over.join(', ') + ' lebih banyak dipilih dari kunci' + (dec === 'Diterima' ? ' (cek kunci)' : '')); if(dec === 'Diterima') dec = 'Revisi'; }
+    if(weak.length) notes.push('Pengecoh ' + weak.join(', ') + ' kurang berfungsi (<5%)');
+    items.push({ no: i + 1, key: key[i], c, pct, B, P, D, r, kP: katP(P), kD: katD(D), weak, dec, notes });
+  });
+  const kr20 = kk > 1 && varT > 0 ? kk / (kk - 1) * (1 - spq / varT) : null;
+  return { n, g, kk, K, mean, avgPct: kk ? mean / kk * 100 : null, kr20, items };
+}
+function renderAna(){
+  const card = $('#anaCard'), L0 = S.recs.filter(r => r.ans && r.ans.length);
+  if(!L0.length){ card.hidden = true; ANA.last = null; return; }
+  card.hidden = false;
+  const us = [...new Set(L0.map(r => r.ujian || ''))];
+  if(!us.includes(ANA.u)) ANA.u = us.includes(S.ujian) ? S.ujian : us[us.length - 1];
+  $('#anaUjian').innerHTML = us.map((u, i) => `<option value="${i}" ${u === ANA.u ? 'selected' : ''}>${esc(u || '(tanpa nama ujian)')}</option>`).join('');
+  if(!(ANA.p >= 0 && ANA.p < S.packs.length)) ANA.p = S.pi;
+  $('#anaPaket').hidden = S.packs.length < 2;
+  $('#anaPaket').innerHTML = S.packs.map((p, i) => `<option value="${i}" ${i === ANA.p ? 'selected' : ''}>Paket ${esc(p.nama)}</option>`).join('');
+  const pk = S.packs[ANA.p];
+  const L = L0.filter(r => (r.ujian || '') === ANA.u && packOf(r).nama === pk.nama);
+  let key = pk.key.some(k => k) ? pk.key.slice() : null;
+  if(!key){ const r = L.find(x => x.kunci && x.kunci.replace(/-/g, '')); if(r) key = r.kunci.split('').map(c => c === '-' ? '' : c); }
+  const tb = $('#anaTbl');
+  if(!L.length || !key){
+    ANA.last = null; $('#anaSum').innerHTML = '';
+    $('#anaMsg').innerHTML = `<div class="check">${!L.length ? 'Belum ada lembar tersimpan untuk ujian/paket ini.' : 'Kunci jawaban paket ini belum diisi (tab Kunci).'}</div>`; tb.innerHTML = ''; return;
+  }
+  const R = analyzeItems(L, key); ANA.last = { R, ujian: ANA.u, paket: pk.nama };
+  const ok = R.items.filter(x => x.dec === 'Diterima').length, rev = R.items.filter(x => x.dec === 'Revisi').length, bad = R.items.filter(x => x.dec === 'Periksa / buang').length;
+  $('#anaSum').innerHTML = `<div><b>${R.n}</b><span>lembar</span></div><div><b>${R.avgPct == null ? '–' : fmtNilai(Math.round(R.avgPct*10)/10)}</b><span>rata-rata %</span></div><div><b>${R.kr20 == null ? '–' : R.kr20.toFixed(2)}</b><span>KR-20</span></div><div><b>${ok}/${R.kk}</b><span>diterima</span></div>`;
+  let msg = '';
+  if(R.n < 10) msg += `<div class="check">Baru ${R.n} lembar — hasil analisis butir belum stabil. Disarankan ≥ 30 lembar.</div>`;
+  if(R.n < 2) msg += `<div class="check">Daya pembeda & reliabilitas butuh minimal 2 lembar.</div>`;
+  msg += `<div class="muted" style="margin:6px 0 0">Diterima ${ok} · Revisi ${rev} · Periksa/buang ${bad} · Kelompok atas/bawah masing-masing ${R.g} siswa${R.K > R.kk ? ' · ' + (R.K - R.kk) + ' soal dianulir tidak dihitung' : ''}.</div>`;
+  $('#anaMsg').innerHTML = msg;
+  const tag = (t, c) => `<span class="tag ${c}">${t}</span>`;
+  tb.innerHTML = '<thead><tr><th>No</th><th>Kunci</th><th>P</th><th></th><th>D</th><th></th><th>r</th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>Kosong</th><th>Keputusan</th><th>Catatan</th></tr></thead><tbody>' +
+    R.items.map(x => {
+      const cP = x.kP === 'Sedang' ? 'g' : 'y', cD = x.D >= 0.30 ? 'g' : x.D >= 0.20 ? 'y' : 'r', cd = x.dec === 'Diterima' ? 'g' : x.dec === 'Revisi' ? 'y' : 'r';
+      return `<tr><td><b>${x.no}</b></td><td><b>${x.key}</b></td><td>${f2(x.P)}</td><td>${tag(x.kP, cP)}</td><td>${f2(x.D)}</td><td>${tag(x.kD, cD)}</td><td>${f2(x.r)}</td>` +
+        'ABCDE'.split('').map(L2 => `<td class="${L2 === x.key ? 'key' : (x.weak.includes(L2) ? 'wk' : '')}">${Math.round(x.pct[L2])}</td>`).join('') +
+        `<td>${Math.round((x.c.kosong + x.c.ganda) / R.n * 100)}</td><td>${tag(x.dec, cd)}</td><td class="l">${x.notes.join('; ') || '–'}</td></tr>`;
+    }).join('') + '</tbody>';
+}
+$('#anaUjian').onchange = e => { const us = [...new Set(S.recs.filter(r => r.ans && r.ans.length).map(r => r.ujian || ''))]; ANA.u = us[+e.target.value]; renderAna(); };
+$('#anaPaket').onchange = e => { ANA.p = +e.target.value; renderAna(); };
+$('#btnAnaCsv').onclick = () => {
+  if(!ANA.last) return toast('Belum ada analisis');
+  const { R, ujian, paket } = ANA.last, q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const head = ['No','Kunci','Jml Benar','N','P (kesukaran)','Kategori P','D (daya pembeda)','Kategori D','r butir-total','% A','% B','% C','% D','% E','% Kosong/Ganda','Keputusan','Catatan'];
+  const rows = R.items.map(x => [x.no, x.key, x.B, R.n, f2(x.P), x.kP, f2(x.D), x.kD, f2(x.r), ...'ABCDE'.split('').map(L2 => Math.round(x.pct[L2])), Math.round((x.c.kosong + x.c.ganda) / R.n * 100), x.dec, x.notes.join('; ')]);
+  const meta = [['Ujian', ujian], ['Paket', paket], ['Jumlah lembar', R.n], ['Rata-rata (%)', R.avgPct == null ? '' : Math.round(R.avgPct*10)/10], ['KR-20', R.kr20 == null ? '' : R.kr20.toFixed(3)], []];
+  const blob = new Blob(['\uFEFF' + meta.concat([head], rows).map(r => r.map(q).join(';')).join('\r\n')], { type:'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'analisis_butir_soal.csv'; document.body.appendChild(a); a.click(); a.remove();
+};
+
+/* =====================================================================
    Tab Hasil + Google Sheet
    ===================================================================== */
 function ymd(ts){ const d = new Date(ts), p = n => String(n).padStart(2,'0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; }
@@ -1111,6 +1220,7 @@ function renderRes(){
   const pend = L.filter(r => !r.synced).length;
   $('#syncInfo').textContent = L.length ? (S.url ? `${pend} lembar belum terkirim ke Google Sheet.` : 'URL Google Sheet belum diatur (tab Setelan). Data tetap aman di perangkat ini.') : 'Belum ada hasil. Pindai lembar jawaban dulu.';
   $('#btnSync').textContent = pend ? `Kirim ke Google Sheet (${pend})` : 'Kirim ulang semua';
+  renderAna();
   const list = $('#recList'); list.innerHTML = '';
   L.slice().reverse().forEach(r => {
     const d = document.createElement('details'); d.className = 'rec';
