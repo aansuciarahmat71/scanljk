@@ -18,7 +18,7 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 header{position:sticky;top:0;z-index:20;background:var(--acc);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:10px}
 header h1{font-size:17px;margin:0;font-weight:700;letter-spacing:.2px}
 header .sub{font-size:12px;opacity:.85;margin-left:auto;text-align:right}
-main{max-width:720px;margin:0 auto;padding:12px 16px}
+main{max-width:720px;margin:0 auto;padding:8px 10px}
 .view{display:none}.view.on{display:block}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
 .card h2{font-size:15px;margin:0 0 8px}
@@ -38,7 +38,15 @@ label.f{display:block;font-size:12px;font-weight:600;color:var(--muted);margin:1
 .banner.on{display:block}
 .banner.warn{background:var(--warn-l);color:#7a4a05}
 .banner.key{background:#e0e9ff;color:#1e3a8a}
-.camwrap{position:relative;background:#0b1514;border-radius:12px;overflow:hidden;aspect-ratio:3/4;max-height:70vh;margin:0 auto}
+.camwrap{position:relative;background:#0b1514;border-radius:12px;overflow:hidden;width:100%;height:calc(100vh - 300px);height:calc(100dvh - 300px);min-height:340px;margin:0 auto}
+#camCard{padding:8px}
+.camtools{position:absolute;left:0;right:0;top:0;z-index:3;display:flex;gap:8px;align-items:center;padding:6px 8px;background:rgba(0,0,0,.5);color:#fff;font-size:12px}
+.camtools select{flex:1;min-width:0;padding:4px 6px;font-size:12px;min-height:30px}
+.camtools label{flex:1;display:flex;align-items:center;gap:6px}
+.camtools input[type=range]{flex:1;width:auto;min-width:0;padding:0}
+.row.tight{gap:6px;margin-top:8px}
+.row.tight .btn{flex:1 1 0;padding:6px 4px;min-height:42px;font-size:13px}
+.switch.sm{margin-top:8px;font-size:13px}.switch.sm input{width:18px;height:18px}
 .camwrap video,.camwrap canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .camhint{position:absolute;left:0;right:0;bottom:0;padding:8px 12px;background:rgba(0,0,0,.55);color:#fff;font-size:13px;text-align:center}
 .camhint.ok{background:rgba(22,163,74,.85)}
@@ -121,18 +129,20 @@ table.ana td.wk{background:var(--warn-l)}
     <div class="camwrap" id="camWrap">
       <video id="vid" playsinline muted autoplay></video>
       <canvas id="ov"></canvas>
+      <div class="camtools" id="camTools" hidden>
+        <select id="selCam" hidden></select>
+        <label id="zoomWrap" hidden>Zoom <input type="range" id="zoom"></label>
+      </div>
       <div class="camhint" id="camHint">Kamera belum aktif</div>
     </div>
-    <div class="row">
-      <button class="btn primary" id="btnCam">Aktifkan kamera</button>
-      <button class="btn" id="btnShot" disabled>Ambil sekarang</button>
+    <div class="row tight">
+      <button class="btn primary sm" id="btnCam">Aktifkan kamera</button>
+      <button class="btn sm" id="btnShot" disabled>Ambil</button>
+      <label class="btn sm">Foto HP<input type="file" id="fileCam" accept="image/*" capture="environment" hidden></label>
+      <label class="btn sm">Galeri<input type="file" id="fileGal" accept="image/*" hidden></label>
     </div>
-    <label class="switch"><input type="checkbox" id="auto" checked> Ambil otomatis saat lembar sudah diam &amp; terbaca</label>
-    <div class="row">
-      <label class="btn">Foto dengan kamera HP<input type="file" id="fileCam" accept="image/*" capture="environment" hidden></label>
-      <label class="btn">Pilih dari galeri<input type="file" id="fileGal" accept="image/*" hidden></label>
-    </div>
-    <p class="muted" id="camStatus" style="margin:10px 0 0">Pastikan 4 kotak hitam di sudut LJK terlihat semua. Kamera langsung hanya jalan jika halaman dibuka lewat HTTPS; jika tidak, pakai tombol “Foto dengan kamera HP”.</p>
+    <label class="switch sm"><input type="checkbox" id="auto" checked> Ambil otomatis saat lembar diam &amp; terbaca</label>
+    <p class="muted" id="camStatus" style="margin:6px 0 0;font-size:12px">Dekatkan kamera hingga 4 kotak hitam masuk bingkai. Kamera langsung perlu HTTPS; jika tidak jalan, pakai “Foto HP”.</p>
   </div>
 
   <div id="resCard" class="card" hidden>
@@ -987,26 +997,72 @@ function beep(){
   try{ navigator.vibrate && navigator.vibrate(60); }catch(e){}
 }
 
+let camTrack = null;
+async function listCams(){
+  try{
+    const ds = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'), sel = $('#selCam');
+    sel.hidden = ds.length < 2;
+    sel.innerHTML = ds.map((d, i) => `<option value="${esc(d.deviceId)}">${esc(d.label || 'Kamera ' + (i + 1))}</option>`).join('');
+    const cur = camTrack && camTrack.getSettings && camTrack.getSettings().deviceId; if(cur) sel.value = cur;
+    return ds;
+  }catch(e){ return []; }
+}
+function setupZoom(){
+  const z = $('#zoom'), w = $('#zoomWrap'); w.hidden = true;
+  try{
+    const cap = camTrack.getCapabilities ? camTrack.getCapabilities() : {};
+    if(cap.zoom && cap.zoom.max > cap.zoom.min){
+      z.min = cap.zoom.min; z.max = cap.zoom.max; z.step = cap.zoom.step || 0.1;
+      const v = LS.get('ljk.zoom', null), start = v != null ? Math.min(cap.zoom.max, Math.max(cap.zoom.min, v)) : cap.zoom.min;   // awal: paling lebar
+      z.value = start; w.hidden = false;
+      camTrack.applyConstraints({ advanced:[{ zoom:start }] }).catch(() => {});
+    }
+  }catch(e){}
+}
+$('#zoom').oninput = e => { const v = +e.target.value; LS.set('ljk.zoom', v); try{ camTrack.applyConstraints({ advanced:[{ zoom:v }] }); }catch(err){} };
+$('#selCam').onchange = e => { LS.set('ljk.cam', e.target.value); if(stream){ stopCam(); startCam(); } };
+async function openStream(devId){
+  const tries = [
+    { video:{ ...(devId ? { deviceId:{ exact:devId } } : { facingMode:{ ideal:'environment' } }), width:{ ideal:2560 }, height:{ ideal:1920 } }, audio:false },   // 4:3 = sudut pandang paling lebar pada kebanyakan HP
+    { video:{ ...(devId ? { deviceId:{ exact:devId } } : { facingMode:{ ideal:'environment' } }) }, audio:false },
+    { video:true, audio:false }
+  ];
+  let err; for(const c of tries){ try{ return await navigator.mediaDevices.getUserMedia(c); }catch(e){ err = e; if(e && e.name === 'NotAllowedError') break; } }
+  throw err;
+}
 async function startCam(){
   if(stream){ stopCam(); return; }
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
-    $('#camStatus').textContent = 'Kamera langsung tidak tersedia di sini (perlu HTTPS). Gunakan tombol “Foto dengan kamera HP”.'; return;
+    $('#camStatus').textContent = 'Kamera langsung tidak tersedia di sini (perlu HTTPS). Gunakan tombol “Foto HP”.'; return;
   }
   try{
-    stream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:{ ideal:'environment' }, width:{ ideal:1920 }, height:{ ideal:1080 } }, audio:false });
+    let saved = LS.get('ljk.cam', '');
+    try{ stream = await openStream(saved); }catch(e){ if(saved){ LS.set('ljk.cam', ''); saved = ''; stream = await openStream(''); } else throw e; }
+    camTrack = stream.getVideoTracks()[0];
     vid.srcObject = stream; await vid.play().catch(()=>{});
-    try{ await stream.getVideoTracks()[0].applyConstraints({ advanced:[{ focusMode:'continuous' }] }); }catch(e){}
-    $('#btnCam').textContent = 'Matikan kamera'; $('#btnShot').disabled = false;
+    try{ await camTrack.applyConstraints({ advanced:[{ focusMode:'continuous' }] }); }catch(e){}
+    const ds = await listCams();
+    // pilih otomatis lensa "ultra lebar" bila ada dan belum pernah memilih
+    if(!saved){
+      const uw = ds.find(d => /ultra|0[.,]5x?|wide/i.test(d.label) && !/front|depan|user/i.test(d.label));
+      if(uw && uw.deviceId !== (camTrack.getSettings().deviceId)){
+        try{ const s2 = await openStream(uw.deviceId); stream.getTracks().forEach(t => t.stop()); stream = s2; camTrack = stream.getVideoTracks()[0]; vid.srcObject = stream; await vid.play().catch(()=>{}); try{ await camTrack.applyConstraints({ advanced:[{ focusMode:'continuous' }] }); }catch(e){} await listCams(); }catch(e){}
+      }
+    }
+    setupZoom();
+    $('#camTools').hidden = $('#selCam').hidden && $('#zoomWrap').hidden;
+    $('#btnCam').textContent = 'Matikan'; $('#btnShot').disabled = false;
     setHint('Mencari 4 kotak hitam di sudut LJK…'); armed = true; stable = 0; lostCount = 0;
-    $('#camStatus').textContent = 'Arahkan kamera tegak lurus ke LJK. Bingkai hijau = terbaca; tahan sebentar sampai berbunyi.';
+    $('#camStatus').textContent = 'Bingkai hijau = terbaca; tahan sebentar sampai berbunyi. Jika LJK tidak muat, mundurkan sedikit atau geser zoom ke paling kiri / ganti lensa.';
     clearTimeout(loopT); loop();
   }catch(err){
-    stream = null;
-    $('#camStatus').textContent = 'Kamera tidak bisa dibuka (' + (err && err.name || 'galat') + '). Gunakan tombol “Foto dengan kamera HP” atau izinkan akses kamera / buka lewat HTTPS.';
+    stream = null; camTrack = null;
+    $('#camStatus').textContent = 'Kamera tidak bisa dibuka (' + (err && err.name || 'galat') + '). Gunakan “Foto HP” atau izinkan akses kamera / buka lewat HTTPS.';
   }
 }
 function stopCam(){
   if(stream){ stream.getTracks().forEach(t => t.stop()); stream = null; }
+  camTrack = null; $('#camTools').hidden = true;
   vid.srcObject = null; clearTimeout(loopT);
   $('#btnCam').textContent = 'Aktifkan kamera'; $('#btnShot').disabled = true;
   ov.getContext('2d').clearRect(0, 0, ov.width, ov.height); setHint('Kamera belum aktif');
