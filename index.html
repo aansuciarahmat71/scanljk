@@ -229,6 +229,7 @@ table.ana td.wk{background:var(--warn-l)}
     <h2>1. Cetak lembar jawaban (LJK)</h2>
     <label class="f" for="inFmt" style="margin-top:0">Ukuran LJK</label>
     <select id="inFmt">
+      <option value="q4">Folio/Legal – 4 lembar per halaman, potret (maks. 50 soal)</option>
       <option value="half">Setengah A4 – 2 lembar berdampingan di A4 landscape (maks. 50 soal)</option>
       <option value="a4">A4 penuh – 1 lembar per halaman (maks. 75 soal)</option>
     </select>
@@ -416,13 +417,24 @@ const FORMATS = {
     fs:{ num:3.2, let:3.6, dig:3.2, tick:14 },
     lay:{ title:{x:18,y:19,fs:5,a:'start'}, sub:{x:18,y:24,fs:3,a:'start'},
           nama:{x:18,c:36,l1:39,l2:132,y:32,fs:3.8}, kelas:{y:40},
-          abs:{x:18,y:48,fs:3,sfs:2.2,dx:17.5}, ins:{x:74.25,y:68.5,fs:2.3} } }
+          abs:{x:18,y:48,fs:3,sfs:2.2,dx:17.5}, ins:{x:74.25,y:68.5,fs:2.3} } },
+  q4:{ key:'q4', W:107.5, H:165, maxN:50,
+    mk:{ size:8, inner:4.2, c:[[9,9],[98.5,9],[98.5,156],[9,156]] },   // TL, TR, BR(berlubang), BL
+    perCol:17, numW:5, cellW:4.6, rowH:5.1, gap:3, top:59.5,
+    reg:{ w:3.4, h:4.0 },
+    id:{ x0:50, cw:4.6, rows:[42,48], h:5.2, reg:{ w:3.4, h:3.9 } },
+    crop:{ x:4, y:14, w:99.5, h:140 },
+    ell:{ rx:2.1, ry:2.4, irx:2, iry:2.3 },
+    fs:{ num:2.6, let:3, dig:2.6, tick:11 },
+    lay:{ title:{x:16,y:15.5,fs:4,a:'start'}, sub:{x:16,y:19.5,fs:2.6,a:'start'},
+          nama:{x:12,c:26,l1:28,l2:96,y:26.5,fs:3.2}, kelas:{y:33.5},
+          abs:{x:12,y:40.5,fs:2.8,sfs:2,dx:15}, ins:{x:53.75,y:57,fs:2.3,t:'Lingkari atau silang SATU huruf. Jangan menutup 4 kotak hitam di sudut.'} } }
 };
-let SPEC = FORMATS[LS.get('ljk.fmt','half')] || FORMATS.half;
-function useFmt(f){ SPEC = FORMATS[f] || FORMATS.half; return SPEC; }
+let SPEC = FORMATS[LS.get('ljk.fmt','q4')] || FORMATS.q4;
+function useFmt(f){ SPEC = FORMATS[f] || FORMATS.q4; return SPEC; }
 
 const S = {
-  fmt: (FORMATS[LS.get('ljk.fmt','half')] ? LS.get('ljk.fmt','half') : 'half'),
+  fmt: (FORMATS[LS.get('ljk.fmt','q4')] ? LS.get('ljk.fmt','q4') : 'q4'),
   ujian: LS.get('ljk.ujian', ''),
   N: LS.get('ljk.N', 50),
   key: LS.get('ljk.key', []),
@@ -499,7 +511,7 @@ function sheetInner(N, judul){
       s += `<rect x="${x}" y="${y}" width="${SPEC.id.cw}" height="${SPEC.id.h}" fill="none" stroke="#8f8f8f" stroke-width=".25"/><text x="${x + SPEC.id.cw/2}" y="${y + SPEC.id.h/2 + 1.3}" font-size="${F.dig}" font-weight="700" text-anchor="middle">${d}</text>`;
     }
   });
-  s += `<text x="${L.ins.x}" y="${L.ins.y}" font-size="${L.ins.fs}" text-anchor="middle" fill="#555">Lingkari atau silang SATU huruf jawaban. Jangan menutup / mencoret 4 kotak hitam di sudut kertas.</text>`;
+  s += `<text x="${L.ins.x}" y="${L.ins.y}" font-size="${L.ins.fs}" text-anchor="middle" fill="#555">${esc(L.ins.t || 'Lingkari atau silang SATU huruf jawaban. Jangan menutup / mencoret 4 kotak hitam di sudut kertas.')}</text>`;
   for(let q = 0; q < N; q++){
     const col = Math.floor(q / SPEC.perCol), row = q % SPEC.perCol;
     const bx = blockX(N, col), y = SPEC.top + row * SPEC.rowH;
@@ -522,8 +534,10 @@ function sheetSVG(N, judul){
 /* halaman cetak: A4 penuh = potret 1 lembar; setengah A4 = A4 LANDSCAPE, 2 lembar identik kiri-kanan + garis potong */
 function printSVG(N, judul){
   useFmt(S.fmt); N = Math.min(N, SPEC.maxN);
-  if(SPEC.key !== 'half') return SVG_HEAD(210, 297, 297) + sheetInner(N, judul) + `</svg>`;
+  if(SPEC.key === 'a4') return SVG_HEAD(210, 297, 297) + sheetInner(N, judul) + `</svg>`;
   const inner = sheetInner(N, judul);
+  if(SPEC.key === 'q4') return SVG_HEAD(215, 330, 330) + `<g>${inner}</g><g transform="translate(107.5 0)">${inner}</g><g transform="translate(0 165)">${inner}</g><g transform="translate(107.5 165)">${inner}</g>` +
+    `<line x1="107.5" y1="0" x2="107.5" y2="330" stroke="#bbb" stroke-width=".2" stroke-dasharray="2 1.5"/><line x1="0" y1="165" x2="215" y2="165" stroke="#bbb" stroke-width=".2" stroke-dasharray="2 1.5"/></svg>`;
   return SVG_HEAD(297, 210, 210) + `<g>${inner}</g><g transform="translate(148.5 0)">${inner}</g>` +
     `<line x1="148.5" y1="0" x2="148.5" y2="210" stroke="#bbb" stroke-width=".2" stroke-dasharray="2 1.5"/></svg>`;
 }
@@ -752,10 +766,10 @@ function analyzeCanvas(cv, N, sens){
   const det = detectMarkers(gs, sw, sh, land0);
   if(!det) return { ok:false, reason:'markers' };
   /* format dikenali otomatis dari ukuran kotak sudut relatif terhadap lebar lembar (tak bergantung jarak/zoom):
-     A4 penuh: 8/182 = 0,044 ; setengah A4: 8/128,5 = 0,062  -> batas 0,051 */
+     A4 penuh: 8/182 = 0,044 ; setengah A4: 8/128,5 = 0,062 ; folio 4 lembar: 8/89,5 = 0,089  -> batas 0,051 dan 0,074 */
   const wTop = Math.hypot(det.pts[0][0]-det.pts[1][0], det.pts[0][1]-det.pts[1][1]), wBot = Math.hypot(det.pts[3][0]-det.pts[2][0], det.pts[3][1]-det.pts[2][1]);
   const mSize = det.size.reduce((a, b) => a + b, 0) / 4;
-  const fmt = mSize / ((wTop + wBot) / 2) > 0.051 ? 'half' : 'a4';
+  const rs = mSize / ((wTop + wBot) / 2), fmt = rs > 0.074 ? 'q4' : rs > 0.051 ? 'half' : 'a4';
   useFmt(fmt); N = Math.min(N, SPEC.maxN);
   const k = W / sw;
   const pts = det.pts.map((p,i) => refineCenter(gray, W, H, [p[0]*k, p[1]*k], det.size[i]*k*0.5));
@@ -781,7 +795,7 @@ const fmtNilai = v => v == null ? '–' : (Number.isInteger(v) ? String(v) : v.t
 /* =====================================================================
    Tampilan hasil pindai
    ===================================================================== */
-const PX = 4;
+const PX = 5;
 let cur = null;              // {res, answers, mode}
 let scanMode = 'siswa';      // 'siswa' | 'kunci'
 const baseCv = document.createElement('canvas');
@@ -1009,7 +1023,7 @@ function loop(){
   ov.width = smallCv.width; ov.height = smallCv.height;
   const oc = ov.getContext('2d'); oc.clearRect(0, 0, ov.width, ov.height);
   const frameArea = smallCv.width * smallCv.height;
-  if(det && det.area > frameArea * 0.22){
+  if(det && det.area > frameArea * 0.12){
     lostCount = 0;
     const moved = lastQuad ? Math.max(...det.pts.map((p,i) => Math.hypot(p[0]-lastQuad[i][0], p[1]-lastQuad[i][1]))) : 99;
     stable = moved < 5 ? stable + 1 : 0; lastQuad = det.pts;
@@ -1288,12 +1302,14 @@ window.addEventListener('online', () => { if(S.url && S.recs.some(r => !r.synced
 function renderPrev(){ $('#sheetPrev').innerHTML = printSVG(S.N, S.ujian); const v = $('#sheetPrev svg'); if(v) v.style.maxWidth = S.fmt === 'half' ? '680px' : '440px'; }
 function fmtInfo(){
   $('#inFmt').value = S.fmt;
-  $('#fmtInfo').textContent = S.fmt === 'half'
+  $('#fmtInfo').textContent = S.fmt === 'q4'
+    ? 'Satu halaman FOLIO/F4 (215 × 330 mm) potret berisi 4 lembar yang sama (2 × 2). Cetak skala 100% (jangan “fit to page”; ukuran kertas folio/F4 — kertas Legal juga bisa, sisa bawah dibiarkan kosong), lalu potong di garis putus-putus. Tiap lembar punya 4 kotak hitam sendiri, jadi cukup dekatkan kamera sampai satu lembar penuh terlihat. Pindai satu lembar per foto.'
+    : S.fmt === 'half'
     ? 'Satu halaman A4 LANDSCAPE berisi 2 lembar yang sama (kiri & kanan). Di dialog cetak pilih kertas A4, orientasi landscape (diatur otomatis), skala 100% (jangan “fit to page”), lalu potong di garis putus-putus tengah. Tiap lembar punya 4 kotak hitam sendiri, jadi dibaca terpisah. Pemindai mengenali ukuran A4 penuh atau setengah A4 otomatis.'
     : 'Cetak di kertas A4 dengan skala 100% (jangan “fit to page”). Jumlah soal & nama ujian mengikuti tab Kunci.';
 }
 $('#inFmt').onchange = e => { S.fmt = e.target.value; fixKey(); persist(); fmtInfo(); renderKey(); updateBanner(); };
-$('#btnPrint').onclick = () => { $('#pgStyle').textContent = S.fmt === 'half' ? '@page{size:A4 landscape;margin:0}' : '@page{size:A4 portrait;margin:0}'; $('#printArea').innerHTML = printSVG(S.N, S.ujian); setTimeout(() => window.print(), 80); };
+$('#btnPrint').onclick = () => { $('#pgStyle').textContent = S.fmt === 'q4' ? '@page{size:215mm 330mm;margin:0}' : S.fmt === 'half' ? '@page{size:A4 landscape;margin:0}' : '@page{size:A4 portrait;margin:0}'; $('#printArea').innerHTML = printSVG(S.N, S.ujian); setTimeout(() => window.print(), 80); };
 $('#gsShow').textContent = $('#gsCode').textContent;
 $('#btnCopyGs').onclick = async () => {
   const t = $('#gsCode').textContent;
