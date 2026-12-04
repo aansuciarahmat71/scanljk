@@ -170,6 +170,19 @@ table.ana td.wk{background:var(--warn-l)}
 #startOv h2{margin:0 0 4px;font-size:21px}
 #startOv p{margin:0 0 18px;color:var(--muted);font-size:13.5px}
 #startOv .btn{width:100%;min-height:50px;font-size:17px;border-radius:14px}
+.ocrm{position:fixed;inset:0;z-index:70;background:var(--bg);overflow-y:auto;padding:calc(10px + env(safe-area-inset-top)) 10px calc(16px + env(safe-area-inset-bottom))}
+.ocrm[hidden]{display:none!important}
+.ocrm .in{max-width:720px;margin:0 auto}
+.ocrm h2{margin:0;font-size:16px;flex:1}
+.ocrtop{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.ocrsel{display:grid;grid-template-columns:1fr 1fr;gap:6px 8px}
+.ocrsel label.f{margin:4px 0 2px;font-size:11.5px}
+.ocrsel select{padding:7px 8px;min-height:38px;font-size:14px}
+#ocrCv{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:10px;background:#fff;touch-action:pan-y;margin-top:8px}
+#ocrCv.sel{touch-action:none}
+#ocrOut{min-height:170px;font-size:14px;line-height:1.5;margin-top:6px}
+.ocrbar{height:6px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:8px}
+.ocrbar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
 </style>
 <style id="pgStyle"></style>
 </head>
@@ -219,7 +232,7 @@ table.ana td.wk{background:var(--warn-l)}
   <div id="resCard" class="card" hidden>
     <h2 id="resTitle">Hasil pindai</h2>
     <canvas id="res"></canvas>
-    <p class="muted hint">Salah baca? Ketuk huruf yang benar pada gambar atau pada kotak “Koreksi manual” di bawah (ketuk lagi untuk mengosongkan). Hijau = benar, merah = salah, lingkaran biru putus-putus = kunci.</p>
+    <p class="muted hint">Salah baca? Ketuk huruf yang benar pada gambar atau pada kotak “Koreksi manual” di bawah (ketuk lagi untuk mengosongkan). Hijau = benar, merah = salah, lingkaran biru putus-putus = kunci, garis abu-abu putus-putus = tanda yang dicoret mendatar (dianggap koreksi, diabaikan).</p>
     <div class="sum" id="sum"></div>
     <div id="checkMsg"></div>
     <details id="manualBox" class="manual" open><summary>Koreksi manual per nomor</summary><div id="manualGrid" class="mg"></div></details>
@@ -302,8 +315,21 @@ table.ana td.wk{background:var(--warn-l)}
     <h2>Pindai dokumen → PDF</h2>
     <p class="muted" style="margin:0 0 6px">Foto tiap halaman (bisa banyak sekaligus). Tepi kertas dipotong &amp; diluruskan otomatis, lalu semua halaman disatukan jadi satu PDF.</p>
     <div class="row tight">
-      <label class="btn primary sm">Foto halaman<input type="file" id="docCam" accept="image/*" capture="environment" hidden></label>
+      <button class="btn primary sm" id="docCamOn" type="button">Buka kamera</button>
+      <label class="btn sm">Foto HP<input type="file" id="docCam" accept="image/*" capture="environment" hidden></label>
       <label class="btn sm">Galeri (banyak)<input type="file" id="docGal" accept="image/*" multiple hidden></label>
+    </div>
+    <div id="docCamBox" hidden style="margin-top:8px">
+      <div class="camwrap" id="docCamWrap" style="height:calc(100vh - 300px);height:calc(100dvh - 300px);min-height:300px">
+        <video id="dvid" playsinline muted autoplay></video>
+        <div id="docFlash" style="position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s"></div>
+        <div class="camhint" id="docHint">Arahkan kamera ke halaman, lalu ketuk Scan</div>
+      </div>
+      <div class="row tight">
+        <button class="btn primary" id="docShot" type="button">Scan halaman</button>
+        <button class="btn" id="docCamOff" type="button" style="flex:0 0 auto">Selesai</button>
+      </div>
+      <p class="muted" style="margin:6px 0 0;font-size:12px">Kamera tetap terbuka. Ketuk <b>Scan halaman berikutnya</b> untuk tiap halaman; hasilnya diproses di latar dan masuk ke daftar di bawah.</p>
     </div>
     <div class="row tight">
       <select id="docFilter"><option value="doc">Dokumen (latar putih bersih)</option><option value="gray">Abu-abu</option><option value="color">Warna asli</option></select>
@@ -319,6 +345,7 @@ table.ana td.wk{background:var(--warn-l)}
     <div class="row">
       <button class="btn primary" id="docPdf">Simpan PDF</button>
       <button class="btn" id="docShare">Bagikan</button>
+      <button class="btn" id="docOcr">Ambil teks (OCR)</button>
       <button class="btn danger sm" id="docClear">Kosongkan</button>
     </div>
     <p class="muted" id="docInfo" style="margin:8px 0 0">Halaman disimpan sementara di memori peramban; simpan PDF sebelum menutup halaman.</p>
@@ -430,6 +457,39 @@ table.ana td.wk{background:var(--warn-l)}
   <div class="row"><button class="btn sm" id="cropAuto">Otomatis</button><button class="btn sm" id="cropReset">Seluruh foto</button><button class="btn sm" id="cropCancel">Batal</button><button class="btn primary sm" id="cropOk">Selesai</button></div>
 </div>
 <div class="modal" id="prevModal" hidden><img id="prevImg" alt=""><div class="row"><button class="btn primary" id="prevClose">Tutup</button></div></div>
+<div class="ocrm" id="ocrModal" hidden>
+  <div class="in">
+    <div class="ocrtop"><h2>Ambil teks (OCR)</h2><button class="btn sm" id="ocrClose" type="button">Tutup</button></div>
+    <div class="card" style="padding:10px">
+      <div class="ocrsel">
+        <div><label class="f" for="ocrPage">Halaman</label><select id="ocrPage"></select></div>
+        <div><label class="f" for="ocrLang">Bahasa tulisan</label><select id="ocrLang"><option value="ind+eng">Indonesia + Inggris</option><option value="ind">Indonesia</option><option value="eng">Inggris</option></select></div>
+        <div style="grid-column:1/-1"><label class="f" for="ocrPsm">Bentuk teks yang dibaca</label><select id="ocrPsm"><option value="3">Otomatis (halaman / paragraf)</option><option value="6">Satu blok teks</option><option value="7">Satu baris saja</option><option value="8">Satu kata / angka saja</option></select></div>
+      </div>
+      <canvas id="ocrCv"></canvas>
+      <p class="muted" style="margin:6px 0 0;font-size:12px" id="ocrHint">Ingin satu bagian saja? Geser (seret) pada gambar untuk membuat kotak pilihan, lalu ketuk <b>Baca teks</b>. Tanpa kotak, seluruh halaman dibaca. Hasil dari tiap kotak ditambahkan ke bawah.</p>
+      <div class="row tight">
+        <button class="btn primary" id="ocrRun" type="button">Baca teks</button>
+        <button class="btn" id="ocrClearSel" type="button">Hapus kotak</button>
+        <button class="btn" id="ocrAll" type="button">Semua halaman</button>
+      </div>
+      <div class="ocrbar" id="ocrBar" hidden><i id="ocrBarI"></i></div>
+      <p class="muted" id="ocrStatus" style="margin:6px 0 0;font-size:12px"></p>
+    </div>
+    <div class="card" style="padding:10px">
+      <h2 style="font-size:14px">Hasil teks <span class="muted" id="ocrInfo"></span></h2>
+      <textarea id="ocrOut" placeholder="Hasil bacaan muncul di sini. Teks bisa diperbaiki langsung."></textarea>
+      <div class="row tight">
+        <button class="btn sm" id="ocrCopy" type="button">Salin semua</button>
+        <button class="btn sm" id="ocrCopySel" type="button">Salin yang disorot</button>
+        <button class="btn sm" id="ocrTxt" type="button">Unduh .txt</button>
+        <button class="btn sm" id="ocrShare" type="button">Bagikan</button>
+        <button class="btn sm danger" id="ocrClear" type="button">Kosongkan</button>
+      </div>
+      <p class="muted" style="margin:8px 0 0;font-size:12px">Paling akurat untuk teks cetak atau tulisan tangan rapi. Tulisan tangan sambung sering salah baca, jadi periksa hasilnya. Mesin OCR diunduh sekali (butuh internet) lalu tersimpan di peramban.</p>
+    </div>
+  </div>
+</div>
 <div id="toast"></div>
 
 <nav>
@@ -947,6 +1007,34 @@ function shapeGeom(nx, ny){
   }
   return SHAPE_CACHE[key] = { nx, ny, P, tu, tv, rho, ang, z1, z2, off, ring, inner, lz, hb, tbz, uu };
 }
+/* garis mendatar yang melintang di atas tanda (silang / lingkaran / bulatan) = pembatalan jawaban (KOREKSI).
+   Dicari sebagai garis LURUS (boleh miring sedikit) yang tertutup tinta dari tepi kiri sampai tepi kanan kotak,
+   termasuk di zona tepi di luar huruf. Silang, lingkaran, dan bulatan tanpa coretan tidak memenuhi syarat ini. */
+function strikeThrough(bin, mask, G){
+  const nx = G.nx, ny = G.ny;
+  const y0 = Math.floor(ny*0.15), y1 = Math.ceil(ny*0.85) - 1, T = Math.max(2, Math.round(ny*0.14));
+  const lets = new Uint8Array(nx); for(let ix = 0; ix < nx; ix++) lets[ix] = Math.abs(((ix + .5)/nx - .5)*2) < 0.62 ? 1 : 0;
+  // zona tepi hanya menghitung tinta TIPIS (garis); sisi lingkaran / bulatan yang tebal tidak dianggap garis coretan
+  const maxRun = Math.max(4, Math.round(ny*0.26)), run = new Uint8Array(nx*ny);
+  for(let ix = 0; ix < nx; ix++){ let iy = 0; while(iy < ny){ if(!bin[iy*nx + ix]){ iy++; continue; } let j = iy; while(j < ny && bin[j*nx + ix]) j++; const len = Math.min(255, j - iy); for(let k = iy; k < j; k++) run[k*nx + ix] = len; iy = j; } }
+  // 1 = ada tinta tipis (garis) di sekitar baris r, 2 = ada tinta tebal saja (sisi lingkaran / bulatan), 0 = kosong
+  const ink = (ix, r) => { let v = 0; for(let d = -1; d <= 1; d++){ const y = r + d; if(y < 0 || y >= ny) continue; const i = y*nx + ix; if(!bin[i]) continue; if(lets[ix]) return 1; if(mask[i]) continue; if(run[i] <= maxRun) return 1; v = 2; } return v; };
+  for(let yL = y0; yL <= y1; yL++){
+    for(let yR = Math.max(y0, yL - T); yR <= Math.min(y1, yL + T); yR++){
+      let sl = 0, sla = 0, sln = 0, sr = 0, sra = 0, srn = 0, mid = 0, midn = 0, endL = false, endR = false;
+      for(let ix = 0; ix < nx; ix++){
+        const r = Math.round(yL + (yR - yL)*ix/(nx - 1)), v = ink(ix, r);
+        if(lets[ix]){ midn++; if(v) mid++; }
+        else if(ix < nx/2){ sln++; if(v === 1) sl++; if(v) sla++; } else { srn++; if(v === 1) sr++; if(v) sra++; }
+        if(v && ix <= 2) endL = true; if(v && ix >= nx - 3) endR = true;
+      }
+      // sisi kiri / kanan: garis tipis hampir sepanjang zona, atau tinta menyambung penuh (garis menembus sisi lingkaran yang tebal)
+      const okL = sl/sln >= 0.55 || sla/sln >= 0.9, okR = sr/srn >= 0.55 || sra/srn >= 0.9;
+      if(endL && endR && sln >= 3 && srn >= 3 && okL && okR && mid/midn >= 0.75) return true;
+    }
+  }
+  return false;
+}
 function classifyShape(bin, mask, G){
   const P = G.P; let raw = 0, M = 0, lzU = 0, lzM = 0;
   const m = new Uint8Array(P);
@@ -981,6 +1069,7 @@ function classifyShape(bin, mask, G){
   /* coret: garis mendatar melintang di kotak (pembatalan jawaban, sesuai petunjuk KOREKSI) — bukan jawaban */
   const oL = hs[0] + hs[1], oR = hs[6] + hs[7], oLu = hsu[0] + hsu[1], oRu = hsu[6] + hsu[7];   // ujung kiri & kanan kotak (di luar huruf)
   if(oLu >= 6 && oRu >= 6 && oL >= 4 && oR >= 4 && oL / oLu >= 0.2 && oR / oRu >= 0.2 && (tbu === 0 || tb / tbu < 0.12) && Math.max(ocov(t1, t1u), ocov(t2, t2u)) < 0.5) return 'coret';
+  if(strikeThrough(bin, mask, G)) return 'coret';   // tanda yang dicoret mendatar = dibatalkan; jawaban diambil dari huruf lain yang bertanda
   if(M < 0.04*P && !inLetter) return '';
   if(iN && iR / iN >= 0.85 && iU >= 8 && iM / iU >= 0.7) return 'penuh';      // bulatan penuh yang menutupi huruf
   // lingkaran (boleh tak penuh, menyentuh huruf / garis kotak)
@@ -1171,6 +1260,15 @@ function drawOverlay(){
       }
     }
   }
+  if(cur.res.shapes){
+    c.save(); c.lineWidth = 2.4; c.strokeStyle = 'rgba(100,110,120,.95)'; c.setLineDash([4,3]);
+    for(let q = 0; q < N; q++) for(let j = 0; j < 5; j++){
+      if(!cur.res.shapes[q] || cur.res.shapes[q][j] !== 'coret') continue;
+      const [px, py] = toPx(...cellCenter(N, q, j)), hw = SPEC.cellW*0.46*PX;
+      c.beginPath(); c.moveTo(px - hw, py); c.lineTo(px + hw, py); c.stroke();
+    }
+    c.restore();
+  }
   if(cur.res.kode){ const [px, py] = toPx(...kodeCenter(cur.res.kode - 1)); c.lineWidth = 3; c.strokeStyle = '#7c3aed'; c.beginPath(); c.ellipse(px, py, SPEC.ell.irx*PX, SPEC.ell.iry*PX, 0, 0, 7); c.stroke(); }
   if(cur.res.id && cur.res.id.digits){
     cur.res.id.digits.forEach((d, r) => { if(d == null) return; const [px, py] = toPx(...idCenter(r, d)); c.lineWidth = 3; c.strokeStyle = '#7c3aed'; c.beginPath(); c.ellipse(px, py, SPEC.ell.irx*PX, SPEC.ell.iry*PX, 0, 0, 7); c.stroke(); });
@@ -1306,7 +1404,7 @@ function renderRecent(){
   $('#recentList').innerHTML = L.map(r => `<div class="rrow"><div class="nm"><b>${esc(r.nama)}</b><span>${r.absen !== '' && r.absen != null ? 'absen ' + r.absen + ' · ' : ''}${esc(r.kelas || '–')} · ${r.benar}✓ ${r.salah}✗ ${r.kosong}○</span></div><div class="nl">${fmtNilai(r.nilai)}</div>${IMGS[r.id] ? `<button class="btn sm" data-rev="${r.id}">Tinjau</button>` : `<span class="muted" style="font-size:11px;max-width:70px">tanpa gambar</span>`}</div>`).join('');
 }
 $('#recentList').addEventListener('click', e => { const b = e.target.closest('[data-rev]'); if(b) openReview(b.dataset.rev); });
-function openReview(id, force){
+function openReview(id, force, anchorTop){
   const rec = S.recs.find(r => r.id === id); if(!rec) return;
   const im = IMGS[id]; if(!im || !im.d) return toast('Gambar lembar ini tidak tersimpan (dipindai sebelum fitur ini ada). Pindai ulang lembarnya.', 3600);
   if(cur && !force) return toast('Selesaikan dulu hasil pindai yang sedang tampil (Simpan atau Buang).', 3200);
@@ -1317,13 +1415,14 @@ function openReview(id, force){
     baseCv.getContext('2d').drawImage(img, 0, 0, baseCv.width, baseCv.height);
     const pi = S.packs.findIndex(p => p.nama === rec.paket); if(pi >= 0) usePack(pi);
     cur = { res: { fmt: im.fmt || S.fmt, N: rec.n, ragu: [], orientOK: true, id: null, kode: null }, answers: rec.ans.slice(), reviewId: id };
-    setTab('scan');
+    setTab('scan', anchorTop != null);
     $('#camCard').hidden = true; $('#resCard').hidden = false;
     $('#resTitle').textContent = 'Tinjau & koreksi — ' + rec.nama;
     $('#formSiswa').hidden = false; $('#btnSimpan').textContent = 'Simpan perubahan'; $('#btnBuang').textContent = 'Tutup';
     fillPaketSel(); fillKelasSel();
     $('#inAbsen').value = rec.absen === '' || rec.absen == null ? '' : rec.absen; $('#inNama').value = rec.nama; $('#inKelas').value = rec.kelas || '';
     showDup(); drawOverlay(); renderRecent(); updateBanner();
+    if(anchorTop != null){ const nb = $('#revNav'); if(nb) window.scrollBy(0, nb.getBoundingClientRect().top - anchorTop); }   // tombol Sebelum/Sesudah tetap di posisi layar yang sama
   };
   img.src = im.d;
 }
@@ -1355,7 +1454,7 @@ function goRev(dir){
     const msg = cur.reviewId ? 'Ada perubahan yang belum disimpan. Pindah dan buang perubahan ini?' : 'Hasil pindai ini belum disimpan. Pindah dan buang hasil pindai ini?';
     if(!confirm(msg)) return;
   }
-  openReview(L[t].id, true);
+  openReview(L[t].id, true, $('#revNav').getBoundingClientRect().top);
 }
 $('#btnPrev').onclick = () => goRev(-1);
 $('#btnNext').onclick = () => goRev(1);
@@ -1471,6 +1570,7 @@ async function openStream(devId){
 }
 async function startCam(){
   if(stream){ stopCam(); return; }
+  if(typeof stopDocCam === 'function') stopDocCam();
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
     $('#camStatus').textContent = 'Kamera langsung tidak tersedia di sini (perlu HTTPS). Gunakan tombol “Foto HP”.'; return;
   }
@@ -2079,8 +2179,9 @@ async function docProcess(pg, cv){
 function docRender(){
   const L = DOC.pages, mb = L.reduce((a, p) => a + (p.outBlob ? p.outBlob.size : 0), 0) / 1048576;
   $('#docCount').textContent = L.length ? `(${L.length} · ±${mb.toFixed(1)} MB)` : '';
-  $('#docList').innerHTML = L.length ? L.map((p, i) => `<div class="dpg"><img src="${p.thumb}" data-a="view" data-i="${i}" alt=""><div style="flex:1;min-width:0"><b>Halaman ${i+1}</b><div class="bt"><button class="btn sm" data-a="up" data-i="${i}" ${i ? '' : 'disabled'}>↑</button><button class="btn sm" data-a="down" data-i="${i}" ${i < L.length - 1 ? '' : 'disabled'}>↓</button><button class="btn sm" data-a="rot" data-i="${i}">Putar</button><button class="btn sm" data-a="crop" data-i="${i}">Potong</button><button class="btn sm danger" data-a="del" data-i="${i}">Hapus</button></div></div></div>`).join('') : '<p class="muted" style="margin:0">Belum ada halaman. Ketuk “Foto halaman” atau pilih dari galeri.</p>';
-  $('#docPdf').disabled = $('#docShare').disabled = !L.length;
+  $('#docList').innerHTML = L.length ? L.map((p, i) => `<div class="dpg"><img src="${p.thumb}" data-a="view" data-i="${i}" alt=""><div style="flex:1;min-width:0"><b>Halaman ${i+1}</b><div class="bt"><button class="btn sm" data-a="up" data-i="${i}" ${i ? '' : 'disabled'}>↑</button><button class="btn sm" data-a="down" data-i="${i}" ${i < L.length - 1 ? '' : 'disabled'}>↓</button><button class="btn sm" data-a="rot" data-i="${i}">Putar</button><button class="btn sm" data-a="crop" data-i="${i}">Potong</button><button class="btn sm" data-a="ocr" data-i="${i}">Teks</button><button class="btn sm danger" data-a="del" data-i="${i}">Hapus</button></div></div></div>`).join('') : '<p class="muted" style="margin:0">Belum ada halaman. Ketuk “Foto halaman” atau pilih dari galeri.</p>';
+  $('#docPdf').disabled = $('#docShare').disabled = $('#docOcr').disabled = !L.length;
+  if(typeof docCamUi === 'function') docCamUi();
 }
 async function docAdd(files){
   files = Array.from(files || []); if(!files.length) return;
@@ -2103,6 +2204,53 @@ async function docReprocessAll(){
 }
 $('#docCam').onchange = e => { docAdd(e.target.files); e.target.value = ''; };
 $('#docGal').onchange = e => { docAdd(e.target.files); e.target.value = ''; };
+
+/* ---- kamera langsung untuk Scan to PDF: tetap terbuka antar halaman ---- */
+let dStream = null, dPending = 0, dChain = Promise.resolve();
+function docCamUi(){
+  const n = DOC.pages.length, t = n + dPending;
+  const b = $('#docShot'); if(!b) return;
+  b.textContent = t ? `Scan halaman berikutnya (ke-${t + 1})` : 'Scan halaman';
+  $('#docHint').textContent = dPending ? `Memproses ${dPending} halaman… · tersimpan ${n}` : (n ? `Tersimpan ${n} halaman · arahkan ke halaman berikutnya` : 'Arahkan kamera ke halaman, lalu ketuk Scan');
+}
+async function docCamOn(){
+  if(dStream) return;
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return toast('Kamera langsung tidak tersedia (perlu HTTPS). Pakai “Foto HP”.', 3400);
+  try{ if(typeof stream !== 'undefined' && stream) stopCam(); }catch(e){}
+  try{
+    let saved = LS.get('ljk.cam', '');
+    try{ dStream = await openStream(saved); }catch(e){ if(saved) dStream = await openStream(''); else throw e; }
+    const tr = dStream.getVideoTracks()[0];
+    $('#dvid').srcObject = dStream; await $('#dvid').play().catch(() => {});
+    try{ await tr.applyConstraints({ advanced:[{ focusMode:'continuous' }] }); }catch(e){}
+    $('#docCamBox').hidden = false; $('#docCamOn').hidden = true; docCamUi();
+    $('#docCamBox').scrollIntoView({ block:'nearest', behavior:'smooth' });
+  }catch(err){
+    dStream = null; toast('Kamera tidak bisa dibuka (' + (err && err.name || 'galat') + '). Pakai “Foto HP” atau izinkan akses kamera.', 3600);
+  }
+}
+function stopDocCam(){
+  if(dStream){ dStream.getTracks().forEach(t => t.stop()); dStream = null; }
+  const v = $('#dvid'); if(v) v.srcObject = null;
+  const bx = $('#docCamBox'); if(bx) bx.hidden = true; const on = $('#docCamOn'); if(on) on.hidden = false;
+}
+function docCamShot(){
+  if(!dStream) return; const v = $('#dvid'), vw = v.videoWidth, vh = v.videoHeight; if(!vw) return toast('Kamera belum siap');
+  const sc = Math.min(1, 2200 / Math.max(vw, vh)), cv = document.createElement('canvas');
+  cv.width = Math.round(vw*sc); cv.height = Math.round(vh*sc); cv.getContext('2d').drawImage(v, 0, 0, cv.width, cv.height);
+  try{ beep(); }catch(e){}
+  const fl = $('#docFlash'); fl.style.opacity = '.85'; setTimeout(() => fl.style.opacity = '0', 90);
+  dPending++; docCamUi();
+  // diproses berurutan di latar, kamera langsung siap untuk halaman berikutnya
+  dChain = dChain.then(async () => {
+    while(DOC.busy) await new Promise(r => setTimeout(r, 120));
+    DOC.busy = true;
+    try{ const srcBlob = await blobOf(cv, .9), pg = { id: ++DOC.n, srcBlob, quad: dPref.auto ? detectDocQuad(cv) : null, rot: 0 }; await docProcess(pg, cv); DOC.pages.push(pg); }
+    catch(e){ console.error(e); toast('Halaman gagal diproses'); }
+    DOC.busy = false; dPending--; docRender();
+  });
+}
+$('#docCamOn').onclick = docCamOn; $('#docCamOff').onclick = stopDocCam; $('#docShot').onclick = docCamShot;
 $('#docFilter').value = dPref.filter; $('#docSize').value = dPref.size; $('#docAuto').checked = dPref.auto;
 $('#docFilter').onchange = e => { dPref.filter = e.target.value; LS.set('ljk.docFilter', dPref.filter); docReprocessAll(); };
 $('#docSize').onchange = e => { dPref.size = e.target.value; LS.set('ljk.docSize', dPref.size); };
@@ -2114,6 +2262,7 @@ $('#docList').addEventListener('click', async e => {
   else if(a === 'del'){ if(confirm('Hapus halaman ' + (i + 1) + '?')){ DOC.pages.splice(i, 1); docRender(); } }
   else if(a === 'rot'){ if(DOC.busy) return; DOC.busy = true; p.rot = ((p.rot || 0) + 1) % 4; await docProcess(p); DOC.busy = false; docRender(); }
   else if(a === 'crop') docEdit(i);
+  else if(a === 'ocr') ocrOpen(i);
   else if(a === 'view'){ $('#prevImg').src = URL.createObjectURL(p.outBlob); $('#prevModal').hidden = false; }
 });
 $('#prevClose').onclick = () => { $('#prevModal').hidden = true; try{ URL.revokeObjectURL($('#prevImg').src); }catch(e){} $('#prevImg').removeAttribute('src'); };
@@ -2191,13 +2340,13 @@ docRender();
 /* =====================================================================
    Navigasi & banner
    ===================================================================== */
-function setTab(t){
-  tabNow = t;
+function setTab(t, keepScroll){
+  tabNow = t; if(t !== 'doc' && typeof stopDocCam === 'function') stopDocCam();
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + t));
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
   if(t === 'scan') renderRecent();
   if(t === 'res') renderRes(); if(t === 'key') renderKey(); if(t === 'set'){ fmtInfo(); renderPrev(); rosterInfo(); }
-  window.scrollTo(0, 0);
+  if(!keepScroll) window.scrollTo(0, 0);
 }
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
 function updateBanner(){
@@ -2211,6 +2360,124 @@ updateBanner(); renderKey(); rosterInfo(); renderRecent();
 if('serviceWorker' in navigator){ /* sengaja tidak dipakai: satu file saja */ }
 
 window.LJK = { analyzeCanvas, sheetSVG, SPEC, cellCenter, S, detectMarkers, readSheet, scoreOf };
+
+
+/* =====================================================================
+   OCR: ambil teks dari halaman hasil scan (Tesseract.js, berjalan di peramban)
+   ===================================================================== */
+const OCR = { i: 0, img: null, sc: 1, sel: null, drag: null, worker: null, lang: '', busy: false, lib: null };
+const OCR_SRC = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+function ocrLoadLib(){
+  if(window.Tesseract) return Promise.resolve();
+  if(OCR.lib) return OCR.lib;
+  return OCR.lib = new Promise((res, rej) => {
+    const sc = document.createElement('script'); sc.src = OCR_SRC; sc.onload = () => res(); sc.onerror = () => { OCR.lib = null; rej(new Error('lib')); };
+    document.head.appendChild(sc);
+  });
+}
+function ocrProgress(txt, pct){
+  $('#ocrStatus').textContent = txt || ''; const bar = $('#ocrBar'); bar.hidden = pct == null; if(pct != null) $('#ocrBarI').style.width = Math.round(pct*100) + '%';
+}
+async function ocrWorker(lang){
+  await ocrLoadLib();
+  if(OCR.worker && OCR.lang === lang) return OCR.worker;
+  if(OCR.worker){ try{ await OCR.worker.terminate(); }catch(e){} OCR.worker = null; }
+  ocrProgress('Menyiapkan mesin OCR (pertama kali agak lama)…', 0.05);
+  OCR.worker = await Tesseract.createWorker(lang, 1, { logger: m => {
+    if(!m || !m.status) return;
+    if(m.status === 'recognizing text') ocrProgress(OCR.stage || 'Membaca teks…', 0.2 + 0.78*m.progress);
+    else if(/language|traineddata/i.test(m.status)) ocrProgress('Mengunduh data bahasa… (sekali saja)', 0.05 + 0.15*(m.progress || 0));
+    else if(/loading|initializ/i.test(m.status)) ocrProgress('Menyiapkan mesin OCR…', 0.05 + 0.1*(m.progress || 0));
+  } });
+  OCR.lang = lang; return OCR.worker;
+}
+function ocrCropCanvas(img, sel){
+  const sx = sel ? sel.x : 0, sy = sel ? sel.y : 0, sw = sel ? sel.w : img.naturalWidth, sh = sel ? sel.h : img.naturalHeight;
+  const big = Math.max(sw, sh), up = big < 1400 ? Math.min(3, 1400 / big) : 1, pad = sel ? 8 : 0;
+  const cv = document.createElement('canvas'); cv.width = Math.round(sw*up) + pad*2; cv.height = Math.round(sh*up) + pad*2;
+  const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); c.imageSmoothingQuality = 'high';
+  c.drawImage(img, sx, sy, sw, sh, pad, pad, Math.round(sw*up), Math.round(sh*up)); return cv;
+}
+async function ocrRead(img, sel, stage){
+  const lang = $('#ocrLang').value, psm = $('#ocrPsm').value;
+  const w = await ocrWorker(lang);
+  await w.setParameters({ tessedit_pageseg_mode: psm, preserve_interword_spaces: '1' });
+  OCR.stage = stage; ocrProgress(stage || 'Membaca teks…', 0.2);
+  const { data } = await w.recognize(ocrCropCanvas(img, sel));
+  return { text: (data.text || '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim(), conf: data.confidence };
+}
+function ocrDraw(){
+  const cv = $('#ocrCv'), im = OCR.img; if(!im) return;
+  const c = cv.getContext('2d'); c.clearRect(0, 0, cv.width, cv.height); c.drawImage(im, 0, 0, cv.width, cv.height);
+  if(OCR.sel){
+    const r = OCR.sel, s = OCR.sc; c.save(); c.fillStyle = 'rgba(0,0,0,.45)'; c.beginPath(); c.rect(0, 0, cv.width, cv.height); c.rect(r.x*s, r.y*s, r.w*s, r.h*s); c.fill('evenodd');
+    c.lineWidth = 2.5; c.strokeStyle = '#2563eb'; c.setLineDash([6,4]); c.strokeRect(r.x*s, r.y*s, r.w*s, r.h*s); c.restore();
+  }
+}
+function ocrLoadPage(i){
+  const p = DOC.pages[i]; if(!p) return; OCR.i = i; OCR.sel = null; $('#ocrPage').value = i;
+  return loadImg(p.outBlob).then(im => {
+    OCR.img = im; const cv = $('#ocrCv'), maxW = 900, k = Math.min(1, maxW / im.naturalWidth);
+    cv.width = Math.round(im.naturalWidth*k); cv.height = Math.round(im.naturalHeight*k); OCR.sc = k; ocrDraw();
+  });
+}
+function ocrOpen(i){
+  if(!DOC.pages.length) return toast('Belum ada halaman');
+  $('#ocrPage').innerHTML = DOC.pages.map((p, k) => `<option value="${k}">Halaman ${k + 1}</option>`).join('');
+  $('#ocrLang').value = LS.get('ljk.ocrLang', 'ind+eng'); $('#ocrPsm').value = '3';
+  $('#ocrShare').hidden = !navigator.share; ocrProgress('', null);
+  $('#ocrModal').hidden = false; ocrLoadPage(i == null ? 0 : i);
+}
+function ocrPos(e){ const cv = $('#ocrCv'), r = cv.getBoundingClientRect(); return [Math.max(0, Math.min(cv.width, (e.clientX - r.left)/r.width*cv.width)), Math.max(0, Math.min(cv.height, (e.clientY - r.top)/r.height*cv.height))]; }
+$('#ocrCv').addEventListener('pointerdown', e => { if(!OCR.img) return; OCR.drag = ocrPos(e); $('#ocrCv').setPointerCapture(e.pointerId); $('#ocrCv').classList.add('sel'); e.preventDefault(); });
+$('#ocrCv').addEventListener('pointermove', e => {
+  if(!OCR.drag) return; const [x, y] = ocrPos(e), [x0, y0] = OCR.drag, s = OCR.sc;
+  OCR.sel = { x: Math.min(x, x0)/s, y: Math.min(y, y0)/s, w: Math.abs(x - x0)/s, h: Math.abs(y - y0)/s }; ocrDraw(); e.preventDefault();
+});
+const ocrEnd = e => { if(!OCR.drag) return; OCR.drag = null; $('#ocrCv').classList.remove('sel'); if(OCR.sel && (OCR.sel.w*OCR.sc < 12 || OCR.sel.h*OCR.sc < 12)){ OCR.sel = null; ocrDraw(); } };
+$('#ocrCv').addEventListener('pointerup', ocrEnd); $('#ocrCv').addEventListener('pointercancel', ocrEnd);
+$('#ocrPage').onchange = e => ocrLoadPage(+e.target.value);
+$('#ocrLang').onchange = e => LS.set('ljk.ocrLang', e.target.value);
+$('#ocrClearSel').onclick = () => { OCR.sel = null; ocrDraw(); };
+function ocrErr(err){
+  console.error(err); OCR.busy = false; $('#ocrRun').disabled = $('#ocrAll').disabled = false;
+  ocrProgress('Gagal: mesin OCR belum bisa dimuat. Periksa koneksi internet lalu coba lagi.', null); toast('OCR gagal dimuat. Periksa internet.', 3400);
+}
+function ocrAppend(txt, replace){ const o = $('#ocrOut'); o.value = replace || !o.value.trim() ? txt : o.value.replace(/\s+$/, '') + '\n\n' + txt; o.scrollTop = o.scrollHeight; }
+function ocrBusy(on){ OCR.busy = on; $('#ocrRun').disabled = $('#ocrAll').disabled = on; }
+$('#ocrRun').onclick = async () => {
+  if(OCR.busy || !OCR.img) return; ocrBusy(true);
+  try{
+    const area = !!OCR.sel, r = await ocrRead(OCR.img, OCR.sel, area ? 'Membaca area terpilih…' : `Membaca halaman ${OCR.i + 1}…`);
+    ocrBusy(false); ocrProgress(r.text ? 'Selesai.' : 'Tidak ada teks yang terbaca. Coba pilih area lebih dekat atau ubah “Bentuk teks”.', r.text ? 1 : null);
+    if(r.text){ ocrAppend(r.text, !area); $('#ocrInfo').textContent = `(keyakinan ±${Math.round(r.conf)}%${r.conf < 60 ? ' — rendah, periksa' : ''})`; }
+  }catch(e){ ocrErr(e); }
+};
+$('#ocrAll').onclick = async () => {
+  if(OCR.busy) return; const n = DOC.pages.length; ocrBusy(true); const parts = [];
+  try{
+    for(let k = 0; k < n; k++){
+      const im = await loadImg(DOC.pages[k].outBlob), r = await ocrRead(im, null, `Membaca halaman ${k + 1} dari ${n}…`);
+      parts.push((n > 1 ? `--- Halaman ${k + 1} ---\n` : '') + r.text);
+    }
+    $('#ocrOut').value = parts.join('\n\n'); ocrBusy(false); ocrProgress('Selesai membaca ' + n + ' halaman.', 1); $('#ocrInfo').textContent = '';
+  }catch(e){ ocrErr(e); }
+};
+async function ocrCopyText(t){
+  try{ await navigator.clipboard.writeText(t); return true; }catch(e){}
+  try{ const o = $('#ocrOut'), a = o.selectionStart, b = o.selectionEnd, v = o.value; const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; }catch(e){ return false; }
+}
+$('#ocrCopy').onclick = async () => { const t = $('#ocrOut').value; if(!t.trim()) return toast('Belum ada teks'); toast(await ocrCopyText(t) ? 'Teks disalin' : 'Gagal menyalin; sorot teks lalu salin manual'); };
+$('#ocrCopySel').onclick = async () => { const o = $('#ocrOut'), t = o.value.substring(o.selectionStart, o.selectionEnd); if(!t.trim()) return toast('Sorot dulu bagian teks yang ingin disalin'); toast(await ocrCopyText(t) ? 'Bagian terpilih disalin' : 'Gagal menyalin'); };
+$('#ocrTxt').onclick = () => {
+  const t = $('#ocrOut').value; if(!t.trim()) return toast('Belum ada teks');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'text/plain;charset=utf-8' })); a.download = (($('#docName').value || 'Dokumen').trim() || 'Dokumen') + '.txt';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+};
+$('#ocrShare').onclick = () => { const t = $('#ocrOut').value; if(!t.trim()) return toast('Belum ada teks'); navigator.share({ text: t }).catch(() => {}); };
+$('#ocrClear').onclick = () => { if(!$('#ocrOut').value.trim() || confirm('Kosongkan hasil teks?')){ $('#ocrOut').value = ''; $('#ocrInfo').textContent = ''; } };
+$('#ocrClose').onclick = () => { $('#ocrModal').hidden = true; };
+$('#docOcr').onclick = () => ocrOpen(0);
 
 /* ---- layar penuh ---- */
 (function(){
