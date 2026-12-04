@@ -612,7 +612,7 @@ function sheetInner(N, judul){
       s += `<rect x="${x}" y="${K.y}" width="${K.cw}" height="${K.h}" fill="none" stroke="#8f8f8f" stroke-width=".25"/><text x="${x + K.cw/2}" y="${K.y + K.h/2 + 1.3}" font-size="${F.dig}" font-weight="700" text-anchor="middle">${d + 1}</text>`;
     } }
   s += legendSVG(L.ins);
-  for(let q = 0; q < N; q++){
+  for(let q = 0; q < SPEC.maxN; q++){   // lembar selalu tercetak penuh (semua nomor); jumlah soal ujian hanya memengaruhi pembacaan
     const col = Math.floor(q / SPEC.perCol), row = q % SPEC.perCol;
     const bx = blockX(N, col), y = SPEC.top + row * SPEC.rowH;
     s += `<rect x="${bx}" y="${y}" width="${SPEC.numW}" height="${SPEC.rowH}" fill="none" stroke="#8f8f8f" stroke-width=".25"/>`;
@@ -843,7 +843,7 @@ function shapeGeom(nx, ny){
   for(let iy = 0; iy < ny; iy++) for(let ix = 0; ix < nx; ix++){
     const i = iy*nx + ix, u = ((ix + .5)/nx - .5)*2, v = ((iy + .5)/ny - .5)*2, r = Math.hypot(u, v); rho[i] = r; tu[i] = (u + v)/2; tv[i] = (u - v)/2;
     ang[i] = Math.min(15, Math.floor((Math.atan2(v, u) + Math.PI) / (2*Math.PI) * 16));
-    if(r >= 0.15 && r <= 0.95){ if(Math.abs(u - v) < 0.3) z1[i] = 1; if(Math.abs(u + v) < 0.3) z2[i] = 1; }
+    if(r >= 0.15 && r <= 0.95){ if(Math.abs(u - v) < 0.42) z1[i] = 1; if(Math.abs(u + v) < 0.42) z2[i] = 1; }
     if(r < 1.05 && Math.abs(Math.abs(u) - Math.abs(v)) > 0.75) off[i] = 1;
     if(r >= 0.55 && r <= 1.2) ring[i] = 1;
     if(r < 0.5) inner[i] = 1;
@@ -865,7 +865,7 @@ function classifyShape(bin, mask, G){
     if(G.inner[i] && !mask[i]){ inU++; if(m[i]) inM++; }
   }
   let nb = 0; for(let a = 0; a < 16; a++) if(bp[a] > 0 && bi[a] >= Math.max(2, 0.12*bp[a])) nb++;
-  if(nb >= 12 && (inU === 0 || inM / inU < 0.4)) return 'lingkaran';
+  if(nb >= 7 && (inU === 0 || inM / inU < 0.55)) return 'lingkaran';   // lingkaran boleh tak penuh / menyentuh huruf & garis kotak
   // silang: kedua diagonal berisi tinta di sepanjang garisnya (tak bergantung tebal garis); sumbu lurus relatif kosong
   const nb8 = 8, t1 = new Int32Array(nb8), t1u = new Int32Array(nb8), t2 = new Int32Array(nb8), t2u = new Int32Array(nb8); let of = 0, ofu = 0;
   for(let i = 0; i < P; i++){
@@ -874,8 +874,9 @@ function classifyShape(bin, mask, G){
     if(G.z2[i]){ const k = Math.max(0, Math.min(nb8 - 1, Math.floor(((G.tv[i] + 0.7) / 1.4) * nb8))); t2u[k]++; if(m[i]) t2[k]++; }
     if(G.off[i]){ ofu++; if(m[i]) of++; }
   }
-  const cov = (a, au) => { let ink = 0, val = 0; for(let k = 0; k < nb8; k++){ if(au[k] >= 3){ val++; if(a[k] >= 2) ink++; } } return val >= 4 ? ink / val : 0; };
-  if(cov(t1, t1u) >= 0.7 && cov(t2, t2u) >= 0.7 && (ofu === 0 || of / ofu < 0.25)) return 'silang';
+  const cov = (a, au) => { let ink = 0, val = 0; for(let k = 0; k < nb8; k++){ if(au[k] >= 3){ val++; if(a[k] >= 2) ink++; } } return val >= 3 ? ink / val : 0; };
+  const c1 = cov(t1, t1u), c2 = cov(t2, t2u);
+  if(Math.max(c1, c2) >= 0.55 && (ofu === 0 || of / ofu < 0.3)) return 'silang';   // satu garis diagonal yang mengenai huruf sudah dihitung jawaban
   return '';
 }
 function readShapes(g, W, H, Hm, N){
