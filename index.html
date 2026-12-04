@@ -358,7 +358,7 @@ table.ana td.wk{background:var(--warn-l)}
 <nav>
   <button data-tab="scan" class="on"><svg viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M4 12h16"/></svg>Pindai</button>
   <button data-tab="key"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/></svg>Kunci</button>
-  <button data-tab="doc"><svg viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg>Dokumen</button>
+  <button data-tab="doc"><svg viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg>Scan to pdf</button>
   <button data-tab="res"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>Hasil</button>
   <button data-tab="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5h0a1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Setelan</button>
 </nav>
@@ -539,7 +539,7 @@ function toast(msg, ms){
 }
 
 function geom(N){
-  const ncols = Math.ceil(N / SPEC.perCol);
+  const ncols = Math.ceil(SPEC.maxN / SPEC.perCol);   // tata letak tetap (format penuh), tidak bergantung jumlah soal agar posisi kolom cetak = posisi baca
   const bw = SPEC.numW + 5 * SPEC.cellW;
   const total = ncols * bw + (ncols - 1) * SPEC.gap;
   return { ncols, bw, x0: SPEC.W/2 - total/2 };
@@ -830,7 +830,7 @@ function readSheet(g, W, H, Hm, N, sens){
   for(let q = 0; q < N; q++){
     const valid = [0,1,2,3,4].filter(j => shapes[q][j]);
     if(valid.length) final.push(valid.map(j => LETTERS[j]).join('/'));
-    else { final.push(answers[q]); if(answers[q] !== '') ragu[q] = true; }   // ada tinta tapi bentuk tidak jelas -> minta diperiksa
+    else final.push('');   // tanda tanpa bentuk jelas (titik kecil/coretan) TIDAK dihitung; hanya lingkaran, silang, atau bulatan penuh yang menutupi huruf
   }
   return { answers: final, legacy: answers, shapes, ragu, scores, ink };
 }
