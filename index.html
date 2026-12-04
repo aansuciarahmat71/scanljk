@@ -1016,7 +1016,7 @@ function shapeGeom(nx, ny){
        spiral jauh lebih tebal). */
 function strikeThrough(bin, mask, G){
   const nx = G.nx, ny = G.ny;
-  const y0 = Math.floor(ny*0.22), y1 = Math.ceil(ny*0.78) - 1, T = Math.max(2, Math.round(ny*0.13)), D = Math.max(5, Math.round(ny*0.25));
+  const y0 = Math.floor(ny*0.3), y1 = Math.ceil(ny*0.7) - 1, T = Math.max(2, Math.round(ny*0.10)), D = Math.max(5, Math.round(ny*0.25));
   const st = (ix, r) => { for(let d = -1; d <= 1; d++){ const y = r + d; if(y < 0 || y >= ny) continue; const i = y*nx + ix; if(bin[i] && !mask[i]) return 1; } return 0; };
   const frac = (yL, yR, off, useMask) => {
     let n = 0, own = 0;
@@ -1031,8 +1031,30 @@ function strikeThrough(bin, mask, G){
   };
   for(let yL = y0; yL <= y1; yL++){
     for(let yR = Math.max(y0, yL - T); yR <= Math.min(y1, yL + T); yR++){
-      const [full, own] = frac(yL, yR, 0, true);
-      if(full < 0.93 || own < 0.55) continue;
+      // (1) jalur garis harus tertutup tinta MENYAMBUNG (tinta mentah, termasuk di atas huruf), tanpa 'bantuan' dari huruf cetak
+      let raw = 0;
+      for(let ix = 0; ix < nx; ix++){ const r = Math.round(yL + (yR - yL)*ix/(nx - 1)); let on = 0; for(let d = -1; d <= 1 && !on; d++){ const y = r + d; if(y >= 0 && y < ny && bin[y*nx + ix]) on = 1; } raw += on; }
+      if(raw/nx < 0.96){
+        // coretan menembus bulatan penuh: garis keluar dari bulatan di salah satu sisi (garis tipis menempel tepi kotak) dan menyambung >= 75% lebar
+        const onA = []; for(let ix = 0; ix < nx; ix++){ const r = Math.round(yL + (yR - yL)*ix/(nx - 1)); let on = 0; for(let d = -1; d <= 1 && !on; d++){ const y = r + d; if(y >= 0 && y < ny && bin[y*nx + ix]) on = 1; } onA.push(on); }
+        let bs = 0, bl = 0, cs = -1; for(let ix = 0; ix <= nx; ix++){ if(ix < nx && onA[ix]){ if(cs < 0) cs = ix; } else if(cs >= 0){ if(ix - cs > bl){ bl = ix - cs; bs = cs; } cs = -1; } }
+        if(bl < 0.75*nx) continue;
+        const rn = (ix) => { const r = Math.round(yL + (yR - yL)*ix/(nx - 1)); let rr = -1; for(let d = 0; d <= 1 && rr < 0; d++){ if(r+d < ny && bin[(r+d)*nx + ix]) rr = r + d; else if(r-d >= 0 && bin[(r-d)*nx + ix]) rr = r - d; } if(rr < 0) return 0; let len = 1; for(let k = rr - 1; k >= 0 && bin[k*nx + ix] && len <= D; k--) len++; for(let k = rr + 1; k < ny && bin[k*nx + ix] && len <= D; k++) len++; return len; };
+        const okL = bs <= 1 && [0,1,2,3].every(e => mask[Math.round(yL + (yR - yL)*e/(nx - 1))*nx + e] || rn(e) <= D);
+        const okR = bs + bl >= nx - 1 && [0,1,2,3].every(e => { const ix = nx - 1 - e; return mask[Math.round(yL + (yR - yL)*ix/(nx - 1))*nx + ix] || rn(ix) <= D; });
+        if(okL || okR) return true;
+        continue;
+      }
+      // jalur menyambung penuh + salah satu ujungnya (4 kolom terluar) hanya garis tipis = garis menembus keluar dari tanda (silang / bulatan penuh / coretan padat)
+      const runAt = (ix, r) => { let rr = -1; for(let d = 0; d <= 1 && rr < 0; d++){ if(r+d < ny && bin[(r+d)*nx + ix]) rr = r + d; else if(r-d >= 0 && bin[(r-d)*nx + ix]) rr = r - d; } if(rr < 0) return 0; let len = 1; for(let k = rr - 1; k >= 0 && bin[k*nx + ix] && len <= D; k--) len++; for(let k = rr + 1; k < ny && bin[k*nx + ix] && len <= D; k++) len++; return len; };
+      let thinL = true, thinR = true;
+      for(let e = 0; e < 4; e++){
+        const rl = Math.round(yL + (yR - yL)*e/(nx - 1)), rr2 = Math.round(yL + (yR - yL)*(nx - 1 - e)/(nx - 1));
+        if(!mask[rl*nx + e] && runAt(e, rl) > D) thinL = false;
+        if(!mask[rr2*nx + nx - 1 - e] && runAt(nx - 1 - e, rr2) > D) thinR = false;
+      }
+      if(thinL || thinR){ const [, own0] = frac(yL, yR, 0, true); if(own0 >= 0.35) return true; }
+      if(frac(yL, yR, 0, true)[1] < 0.35) continue;
       // (2) garis harus TIPIS: di sepanjang jalur, tinta menyambung vertikalnya pendek (bulatan penuh, sisi lingkaran dan coretan spiral jauh lebih tebal)
       let thin = 0;
       for(let ix = 0; ix < nx; ix++){
