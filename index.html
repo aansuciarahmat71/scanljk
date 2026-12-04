@@ -132,13 +132,60 @@ table.ana td.wk{background:var(--warn-l)}
 .rrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
 .rrow .nm{flex:1;min-width:0}.rrow .nm b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rrow .nm span{font-size:12px;color:var(--muted)}
 .rrow .nl{font-size:18px;font-weight:800;color:var(--acc-d);min-width:40px;text-align:right}
+
+/* ===== v13: tampilan padat, layar penuh, navigasi sebelum/sesudah ===== */
+#resCard{padding:10px}
+#resCard .muted.hint{font-size:11.5px;line-height:1.35;margin:4px 0 0}
+#resCard .sum{gap:5px;margin:8px 0}
+#resCard .sum div{padding:5px 2px}
+#resCard .sum b{font-size:17px}
+#resCard .check{font-size:12px;padding:6px 8px;margin-top:6px}
+.manual{margin-top:8px}
+.manual summary{padding:7px 10px;font-size:14px}
+.mg{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:3px 8px;padding:2px 8px 8px}
+.mrow{gap:3px}
+.mrow b{width:22px;font-size:12px;margin-right:0}
+.mb{padding:0;height:31px;font-size:13px;border-radius:7px}
+.mb.x{flex:0 0 30px}
+.revnav{display:flex;align-items:center;gap:6px;margin-top:8px}
+.revnav .btn{flex:1 1 0;min-height:38px;padding:6px 8px;font-size:13px}
+.revnav .ri{flex:1.2 1 0;text-align:center;font-size:12px;line-height:1.25;color:var(--muted);min-width:0}
+.revnav .ri b{display:block;color:var(--ink);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fgrid{display:grid;grid-template-columns:3fr 2fr;gap:0 8px;margin-top:6px}
+.fgrid>.full{grid-column:1/-1}
+.fgrid label.f{margin:6px 0 2px;font-size:11.5px}
+.fgrid input,.fgrid select{padding:7px 10px;font-size:14px;min-height:38px}
+.fgrid .inl{flex-wrap:nowrap;margin-top:0;gap:6px}
+.fgrid .inl select{flex:1 1 auto;min-width:0}
+.fgrid .inl .btn{flex:0 0 auto;white-space:nowrap}
+#resCard>.row{margin-top:8px}
+#resCard>.row .btn{min-height:42px;padding:8px 10px}
+.fsbtn{flex:none;border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.12);color:#fff;border-radius:8px;width:34px;height:34px;display:flex;align-items:center;justify-content:center;padding:0}
+.fsbtn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#startOv{position:fixed;inset:0;z-index:100;background:linear-gradient(160deg,#0b5a54,#0f766e 60%,#14a094);color:#fff;display:flex;align-items:center;justify-content:center;padding:24px}
+#startOv[hidden]{display:none!important}
+#startOv .box{background:#fff;color:var(--ink);border-radius:20px;padding:26px 22px;width:100%;max-width:340px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+#startOv .ic{width:64px;height:64px;border-radius:18px;background:var(--acc-l);color:var(--acc);display:flex;align-items:center;justify-content:center;margin:0 auto 12px}
+#startOv .ic svg{width:34px;height:34px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#startOv h2{margin:0 0 4px;font-size:21px}
+#startOv p{margin:0 0 18px;color:var(--muted);font-size:13.5px}
+#startOv .btn{width:100%;min-height:50px;font-size:17px;border-radius:14px}
 </style>
 <style id="pgStyle"></style>
 </head>
 <body>
+<div id="startOv">
+  <div class="box">
+    <div class="ic"><svg viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M7 12h10"/></svg></div>
+    <h2>Pemindai LJK</h2>
+    <p>Ketuk <b>Mulai</b> untuk membuka aplikasi dalam layar penuh.</p>
+    <button class="btn primary" id="btnStart" type="button">Mulai</button>
+  </div>
+</div>
 <header>
   <h1>Pemindai LJK</h1>
   <div class="sub" id="hdrSub"></div>
+  <button class="fsbtn" id="btnFs" type="button" title="Layar penuh" aria-label="Layar penuh"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
 </header>
 
 <main>
@@ -172,27 +219,38 @@ table.ana td.wk{background:var(--warn-l)}
   <div id="resCard" class="card" hidden>
     <h2 id="resTitle">Hasil pindai</h2>
     <canvas id="res"></canvas>
-    <p class="muted" style="margin:6px 0 0">Salah baca? Ketuk huruf yang benar pada gambar atau pada kotak “Koreksi manual” di bawah (ketuk lagi untuk mengosongkan). Hijau = benar, merah = salah, lingkaran biru putus-putus = kunci.</p>
+    <p class="muted hint">Salah baca? Ketuk huruf yang benar pada gambar atau pada kotak “Koreksi manual” di bawah (ketuk lagi untuk mengosongkan). Hijau = benar, merah = salah, lingkaran biru putus-putus = kunci.</p>
     <div class="sum" id="sum"></div>
     <div id="checkMsg"></div>
     <details id="manualBox" class="manual" open><summary>Koreksi manual per nomor</summary><div id="manualGrid" class="mg"></div></details>
-    <div id="formSiswa">
-      <div id="paketRow">
+    <div class="revnav" id="revNav">
+      <button class="btn" id="btnPrev" type="button">‹ Sebelum</button>
+      <div class="ri" id="revInfo"></div>
+      <button class="btn" id="btnNext" type="button">Sesudah ›</button>
+    </div>
+    <div id="formSiswa" class="fgrid">
+      <div id="paketRow" class="full">
         <label class="f" for="selPaket">Paket soal</label>
-        <div class="row" style="margin-top:0"><select id="selPaket"></select><button class="btn sm" id="btnBestPaket" type="button" style="flex:0 0 auto">Cocokkan otomatis</button></div>
+        <div class="row inl"><select id="selPaket"></select><button class="btn sm" id="btnBestPaket" type="button">Cocokkan otomatis</button></div>
       </div>
       <div id="kelasRow">
         <label class="f" for="selKelas">Daftar siswa kelas</label>
         <select id="selKelas"></select>
       </div>
-      <label class="f" for="inAbsen">No. absen <span style="font-weight:400">(terbaca dari LJK, bisa diubah)</span></label>
-      <input type="number" id="inAbsen" min="0" max="99" inputmode="numeric" placeholder="–">
-      <label class="f" for="inNama">Nama siswa</label>
-      <input type="text" id="inNama" list="dlRoster" autocomplete="off" placeholder="Ketik nama atau pilih dari daftar">
-      <datalist id="dlRoster"></datalist>
-      <label class="f" for="inKelas">Kelas</label>
-      <input type="text" id="inKelas" autocomplete="off" placeholder="mis. X-1">
-      <div class="check" id="dupWarn" hidden></div>
+      <div>
+        <label class="f" for="inAbsen" title="Terbaca dari LJK, bisa diubah">No. absen</label>
+        <input type="number" id="inAbsen" min="0" max="99" inputmode="numeric" placeholder="–">
+      </div>
+      <div>
+        <label class="f" for="inNama">Nama siswa</label>
+        <input type="text" id="inNama" list="dlRoster" autocomplete="off" placeholder="Ketik / pilih nama">
+        <datalist id="dlRoster"></datalist>
+      </div>
+      <div>
+        <label class="f" for="inKelas">Kelas</label>
+        <input type="text" id="inKelas" autocomplete="off" placeholder="mis. X-1">
+      </div>
+      <div class="check full" id="dupWarn" hidden></div>
     </div>
     <div class="row">
       <button class="btn" id="btnBuang">Buang &amp; ulangi</button>
@@ -1117,7 +1175,7 @@ function drawOverlay(){
   if(cur.res.id && cur.res.id.digits){
     cur.res.id.digits.forEach((d, r) => { if(d == null) return; const [px, py] = toPx(...idCenter(r, d)); c.lineWidth = 3; c.strokeStyle = '#7c3aed'; c.beginPath(); c.ellipse(px, py, SPEC.ell.irx*PX, SPEC.ell.iry*PX, 0, 0, 7); c.stroke(); });
   }
-  updateSummary(); renderManual();
+  updateSummary(); renderManual(); updateRevNav();
 }
 
 function updateSummary(){
@@ -1248,10 +1306,10 @@ function renderRecent(){
   $('#recentList').innerHTML = L.map(r => `<div class="rrow"><div class="nm"><b>${esc(r.nama)}</b><span>${r.absen !== '' && r.absen != null ? 'absen ' + r.absen + ' · ' : ''}${esc(r.kelas || '–')} · ${r.benar}✓ ${r.salah}✗ ${r.kosong}○</span></div><div class="nl">${fmtNilai(r.nilai)}</div>${IMGS[r.id] ? `<button class="btn sm" data-rev="${r.id}">Tinjau</button>` : `<span class="muted" style="font-size:11px;max-width:70px">tanpa gambar</span>`}</div>`).join('');
 }
 $('#recentList').addEventListener('click', e => { const b = e.target.closest('[data-rev]'); if(b) openReview(b.dataset.rev); });
-function openReview(id){
+function openReview(id, force){
   const rec = S.recs.find(r => r.id === id); if(!rec) return;
   const im = IMGS[id]; if(!im || !im.d) return toast('Gambar lembar ini tidak tersimpan (dipindai sebelum fitur ini ada). Pindai ulang lembarnya.', 3600);
-  if(cur) return toast('Selesaikan dulu hasil pindai yang sedang tampil (Simpan atau Buang).', 3200);
+  if(cur && !force) return toast('Selesaikan dulu hasil pindai yang sedang tampil (Simpan atau Buang).', 3200);
   const img = new Image();
   img.onload = () => {
     scanMode = 'siswa'; useFmt(im.fmt || S.fmt);
@@ -1270,8 +1328,40 @@ function openReview(id){
   img.src = im.d;
 }
 
+/* ---- navigasi Sebelum / Sesudah antar lembar yang sudah dipindai ---- */
+function revList(){ return S.recs.filter(r => r.ujian === S.ujian && IMGS[r.id] && IMGS[r.id].d); }
+function revDirty(){
+  if(!cur) return false;
+  if(!cur.reviewId) return true; // hasil pindai baru, belum disimpan
+  const r = S.recs.find(x => x.id === cur.reviewId); if(!r) return false;
+  const ab = $('#inAbsen').value === '' ? '' : parseInt($('#inAbsen').value);
+  return cur.answers.join('|') !== (r.ans || []).join('|') || $('#inNama').value.trim() !== r.nama || ($('#inKelas').value.trim() !== (r.kelas || '')) || String(ab) !== String(r.absen == null ? '' : r.absen);
+}
+function updateRevNav(){
+  const box = $('#revNav'); if(!box) return;
+  const L = revList(), i = cur && cur.reviewId ? L.findIndex(r => r.id === cur.reviewId) : -1;
+  box.hidden = !cur || scanMode === 'kunci' || !L.length;
+  if(box.hidden) return;
+  $('#btnPrev').disabled = i < 0 ? false : i <= 0;
+  $('#btnNext').disabled = i < 0 ? true : i >= L.length - 1;
+  $('#revInfo').innerHTML = i < 0 ? `<b>Hasil baru</b>belum disimpan · ${L.length} tersimpan` : `<b>${esc(L[i].nama)}</b>${i + 1} / ${L.length} lembar`;
+}
+function goRev(dir){
+  const L = revList(); if(!cur || !L.length) return;
+  const i = cur.reviewId ? L.findIndex(r => r.id === cur.reviewId) : -1;
+  const t = i < 0 ? (dir < 0 ? L.length - 1 : -1) : i + dir;
+  if(t < 0 || t >= L.length) return;
+  if(revDirty()){
+    const msg = cur.reviewId ? 'Ada perubahan yang belum disimpan. Pindah dan buang perubahan ini?' : 'Hasil pindai ini belum disimpan. Pindah dan buang hasil pindai ini?';
+    if(!confirm(msg)) return;
+  }
+  openReview(L[t].id, true);
+}
+$('#btnPrev').onclick = () => goRev(-1);
+$('#btnNext').onclick = () => goRev(1);
+
 function closeResult(rearm){
-  cur = null; $('#resCard').hidden = true; $('#camCard').hidden = false; renderRecent();
+  cur = null; $('#resCard').hidden = true; $('#camCard').hidden = false; renderRecent(); updateRevNav();
   if(rearm){ armed = false; lostCount = 0; stable = 0; }
 }
 
@@ -2121,6 +2211,18 @@ updateBanner(); renderKey(); rosterInfo(); renderRecent();
 if('serviceWorker' in navigator){ /* sengaja tidak dipakai: satu file saja */ }
 
 window.LJK = { analyzeCanvas, sheetSVG, SPEC, cellCenter, S, detectMarkers, readSheet, scoreOf };
+
+/* ---- layar penuh ---- */
+(function(){
+  const de = document.documentElement;
+  const isFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement) || matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches;
+  function enter(){ try{ const f = de.requestFullscreen || de.webkitRequestFullscreen; if(f){ const r = f.call(de); if(r && r.catch) r.catch(() => {}); } }catch(e){} }
+  function leave(){ try{ const f = document.exitFullscreen || document.webkitExitFullscreen; if(f){ const r = f.call(document); if(r && r.catch) r.catch(() => {}); } }catch(e){} }
+  const ov = document.getElementById('startOv');
+  if(isFs()) ov.hidden = true;
+  document.getElementById('btnStart').onclick = () => { enter(); ov.hidden = true; };
+  document.getElementById('btnFs').onclick = () => { (document.fullscreenElement || document.webkitFullscreenElement) ? leave() : enter(); };
+})();
 </script>
 </body>
 </html>
