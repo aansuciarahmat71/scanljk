@@ -224,6 +224,7 @@ table.ana td.wk{background:var(--warn-l)}
       <label class="btn sm">Galeri (banyak)<input type="file" id="fileGal" accept="image/*" multiple hidden></label>
     </div>
     <label class="switch sm"><input type="checkbox" id="auto" checked> Ambil otomatis saat lembar diam &amp; terbaca</label>
+    <label class="switch sm"><input type="checkbox" id="autoSave" checked> Langsung simpan setelah terbaca &amp; lanjut lembar berikutnya</label>
     <label class="switch sm"><input type="checkbox" id="autoClean"> Simpan otomatis lembar yang jelas (batch dari galeri)</label>
     <div id="batchInfo" class="check" hidden></div>
     <p class="muted" id="camStatus" style="margin:6px 0 0;font-size:12px">Dekatkan kamera hingga 4 kotak hitam masuk bingkai. Kamera langsung perlu HTTPS; jika tidak jalan, pakai “Foto HP”.</p>
@@ -1007,30 +1008,53 @@ function shapeGeom(nx, ny){
   }
   return SHAPE_CACHE[key] = { nx, ny, P, tu, tv, rho, ang, z1, z2, off, ring, inner, lz, hb, tbz, uu };
 }
-/* garis mendatar yang melintang di atas tanda (silang / lingkaran / bulatan) = pembatalan jawaban (KOREKSI).
-   Dicari sebagai garis LURUS (boleh miring sedikit) yang tertutup tinta dari tepi kiri sampai tepi kanan kotak,
-   termasuk di zona tepi di luar huruf. Silang, lingkaran, dan bulatan tanpa coretan tidak memenuhi syarat ini. */
+/* garis mendatar yang melintang di kotak = pembatalan jawaban (KOREKSI).
+   Syarat ketat supaya lingkaran / silang / bulatan TIDAK pernah salah dibaca sebagai coretan:
+   (1) ada satu garis lurus (boleh miring sedikit) di sekitar tengah kotak yang tertutup tinta dari tepi kiri sampai tepi kanan
+       (bagian huruf cetak dihitung sebagai tertutup), dan sebagian besar memang tinta tangan;
+   (2) garis itu TIPIS: tinta yang menyambung vertikal di sepanjang garis pendek (bulatan penuh, sisi lingkaran dan coretan
+       spiral jauh lebih tebal). */
 function strikeThrough(bin, mask, G){
   const nx = G.nx, ny = G.ny;
-  const y0 = Math.floor(ny*0.15), y1 = Math.ceil(ny*0.85) - 1, T = Math.max(2, Math.round(ny*0.14));
-  const lets = new Uint8Array(nx); for(let ix = 0; ix < nx; ix++) lets[ix] = Math.abs(((ix + .5)/nx - .5)*2) < 0.62 ? 1 : 0;
-  // zona tepi hanya menghitung tinta TIPIS (garis); sisi lingkaran / bulatan yang tebal tidak dianggap garis coretan
-  const maxRun = Math.max(4, Math.round(ny*0.26)), run = new Uint8Array(nx*ny);
-  for(let ix = 0; ix < nx; ix++){ let iy = 0; while(iy < ny){ if(!bin[iy*nx + ix]){ iy++; continue; } let j = iy; while(j < ny && bin[j*nx + ix]) j++; const len = Math.min(255, j - iy); for(let k = iy; k < j; k++) run[k*nx + ix] = len; iy = j; } }
-  // 1 = ada tinta tipis (garis) di sekitar baris r, 2 = ada tinta tebal saja (sisi lingkaran / bulatan), 0 = kosong
-  const ink = (ix, r) => { let v = 0; for(let d = -1; d <= 1; d++){ const y = r + d; if(y < 0 || y >= ny) continue; const i = y*nx + ix; if(!bin[i]) continue; if(lets[ix]) return 1; if(mask[i]) continue; if(run[i] <= maxRun) return 1; v = 2; } return v; };
+  const y0 = Math.floor(ny*0.22), y1 = Math.ceil(ny*0.78) - 1, T = Math.max(2, Math.round(ny*0.13)), D = Math.max(5, Math.round(ny*0.25));
+  const st = (ix, r) => { for(let d = -1; d <= 1; d++){ const y = r + d; if(y < 0 || y >= ny) continue; const i = y*nx + ix; if(bin[i] && !mask[i]) return 1; } return 0; };
+  const frac = (yL, yR, off, useMask) => {
+    let n = 0, own = 0;
+    for(let ix = 0; ix < nx; ix++){
+      const r = Math.round(yL + (yR - yL)*ix/(nx - 1)) + off;
+      if(r < 0 || r >= ny) continue;
+      const s = st(ix, r);
+      if(s) own++;
+      if(s || (useMask && mask[r*nx + ix])) n++;
+    }
+    return useMask ? [n/nx, own/nx] : [own/nx, own/nx];
+  };
   for(let yL = y0; yL <= y1; yL++){
     for(let yR = Math.max(y0, yL - T); yR <= Math.min(y1, yL + T); yR++){
-      let sl = 0, sla = 0, sln = 0, sr = 0, sra = 0, srn = 0, mid = 0, midn = 0, endL = false, endR = false;
+      const [full, own] = frac(yL, yR, 0, true);
+      if(full < 0.93 || own < 0.55) continue;
+      // (2) garis harus TIPIS: di sepanjang jalur, tinta menyambung vertikalnya pendek (bulatan penuh, sisi lingkaran dan coretan spiral jauh lebih tebal)
+      let thin = 0;
       for(let ix = 0; ix < nx; ix++){
-        const r = Math.round(yL + (yR - yL)*ix/(nx - 1)), v = ink(ix, r);
-        if(lets[ix]){ midn++; if(v) mid++; }
-        else if(ix < nx/2){ sln++; if(v === 1) sl++; if(v) sla++; } else { srn++; if(v === 1) sr++; if(v) sra++; }
-        if(v && ix <= 2) endL = true; if(v && ix >= nx - 3) endR = true;
+        const r = Math.round(yL + (yR - yL)*ix/(nx - 1));
+        if(mask[r*nx + ix]){ thin++; continue; }   // bagian huruf cetak: tak bisa dinilai, dianggap lolos
+        let rr = -1; for(let d = 0; d <= 1 && rr < 0; d++){ if(r+d < ny && bin[(r+d)*nx + ix]) rr = r + d; else if(r-d >= 0 && bin[(r-d)*nx + ix]) rr = r - d; }
+        if(rr < 0){ thin++; continue; }
+        let len = 1; for(let k = rr - 1; k >= 0 && bin[k*nx + ix] && len <= D; k--) len++; for(let k = rr + 1; k < ny && bin[k*nx + ix] && len <= D; k++) len++;
+        if(len <= D) thin++;
       }
-      // sisi kiri / kanan: garis tipis hampir sepanjang zona, atau tinta menyambung penuh (garis menembus sisi lingkaran yang tebal)
-      const okL = sl/sln >= 0.55 || sla/sln >= 0.9, okR = sr/srn >= 0.55 || sra/srn >= 0.9;
-      if(endL && endR && sln >= 3 && srn >= 3 && okL && okR && mid/midn >= 0.75) return true;
+      if(thin/nx < 0.7) continue;
+      const up = frac(yL, yR, -D, false)[0], dn = frac(yL, yR, D, false)[0];   // (3) di atas / bawah garis tidak ada tinta tangan yang padat (coretan spiral)
+      if(Math.max(up, dn) >= 0.62) continue;
+      // (4) bagian DALAM kotak (di luar pita garis & huruf cetak) harus bersih: lingkaran yang dicoret hanya punya tinta di tepi,
+      //     sedangkan lingkaran dengan coretan spiral / bulatan penuh berisi tinta di tengah
+      let inN = 0, inK = 0;
+      for(let iy = 0; iy < ny; iy++) for(let ix = 0; ix < nx; ix++){
+        const i = iy*nx + ix; if(!G.inner[i] || mask[i]) continue;
+        const rp = yL + (yR - yL)*ix/(nx - 1); if(Math.abs(iy - rp) <= D*0.6) continue;
+        inN++; if(bin[i]) inK++;
+      }
+      if(inN && inK/inN < 0.12) return true;
     }
   }
   return false;
@@ -1066,9 +1090,7 @@ function classifyShape(bin, mask, G){
   const cov = (a, au) => { let ink = 0, val = 0; for(let k = 0; k < nb8; k++){ if(au[k] >= 3){ val++; if(a[k] >= 2) ink++; } } return val >= 4 ? ink / val : 0; };
   const ocov = (a, au) => { let ink = 0, val = 0; for(const k of [0, 1, 6, 7]){ if(au[k] >= 3){ val++; if(a[k] >= 4) ink++; } } return val ? ink / val : 0; };   // ujung garis diagonal
   const c1 = cov(t1, t1u), c2 = cov(t2, t2u);
-  /* coret: garis mendatar melintang di kotak (pembatalan jawaban, sesuai petunjuk KOREKSI) — bukan jawaban */
-  const oL = hs[0] + hs[1], oR = hs[6] + hs[7], oLu = hsu[0] + hsu[1], oRu = hsu[6] + hsu[7];   // ujung kiri & kanan kotak (di luar huruf)
-  if(oLu >= 6 && oRu >= 6 && oL >= 4 && oR >= 4 && oL / oLu >= 0.2 && oR / oRu >= 0.2 && (tbu === 0 || tb / tbu < 0.12) && Math.max(ocov(t1, t1u), ocov(t2, t2u)) < 0.5) return 'coret';
+  /* coret: garis mendatar tipis yang melintang di kotak (pembatalan jawaban, sesuai petunjuk KOREKSI) — bukan jawaban */
   if(strikeThrough(bin, mask, G)) return 'coret';   // tanda yang dicoret mendatar = dibatalkan; jawaban diambil dari huruf lain yang bertanda
   if(M < 0.04*P && !inLetter) return '';
   if(iN && iR / iN >= 0.85 && iU >= 8 && iM / iU >= 0.7) return 'penuh';      // bulatan penuh yang menutupi huruf
@@ -1358,7 +1380,25 @@ function showResult(res){
   }
   showDup(); drawOverlay(); renderRecent();
   window.scrollTo({ top: 0, behavior: 'smooth' });
+  scheduleAutoSave();
 }
+/* simpan otomatis: hasil terbaca -> sebentar tampil -> tersimpan -> kamera siap untuk lembar berikutnya.
+   Tidak jalan bila: mode kunci, sedang meninjau data lama, nama/absen sudah ada (agar tidak menimpa tanpa sadar),
+   atau pengguna mulai mengoreksi (ketuk huruf / ubah nama-absen-kelas). */
+function scheduleAutoSave(){
+  if(!$('#autoSave').checked || !cur || scanMode !== 'siswa' || cur.reviewId) return;
+  const me = cur; me.hold = false;
+  setTimeout(() => {
+    if(cur !== me || me.hold) return;
+    let nama = $('#inNama').value.trim(); const kelas = $('#inKelas').value.trim();
+    if(nama && S.recs.some(r => r.nama.toLowerCase() === nama.toLowerCase() && r.ujian === S.ujian && (r.kelas || '') === kelas)){ toast('Nama ini sudah ada untuk ujian ini. Periksa dulu, lalu tekan Simpan.', 3400); return; }
+    if(dupAbsen()){ toast('No. absen ini sudah dipakai. Periksa dulu, lalu tekan Simpan.', 3400); return; }
+    $('#btnSimpan').click();
+  }, 1300);
+}
+function holdAutoSave(){ if(cur) cur.hold = true; }
+$('#autoSave').checked = LS.get('ljk.autoSave', true); $('#autoSave').onchange = e => LS.set('ljk.autoSave', e.target.checked);
+['#inAbsen', '#inNama', '#inKelas'].forEach(id => $(id).addEventListener('input', holdAutoSave));
 
 function renderManual(){
   const g = $('#manualGrid'); if(!g || !cur) return;
@@ -1385,6 +1425,7 @@ function renderManual(){
 }
 $('#manualGrid').addEventListener('click', e => {
   const b = e.target.closest('.mb'); if(!b || !cur) return;
+  holdAutoSave();
   const q = +b.dataset.q, L = b.dataset.l;
   cur.answers[q] = (L === '' || cur.answers[q] === L) ? '' : L;
   if(cur.res.ragu) cur.res.ragu[q] = false;
@@ -1466,6 +1507,7 @@ function closeResult(rearm){
 
 $('#res').addEventListener('click', ev => {
   if(!cur) return;
+  holdAutoSave();
   useFmt(cur.res.fmt);
   const r = ev.target.getBoundingClientRect();
   const mx = SPEC.crop.x + (ev.clientX - r.left) / r.width * SPEC.crop.w, my = SPEC.crop.y + (ev.clientY - r.top) / r.height * SPEC.crop.h;
