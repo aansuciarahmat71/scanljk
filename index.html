@@ -1778,16 +1778,48 @@ $('#btnTest').onclick = async () => {
   catch(e){ $('#testInfo').textContent = 'Tidak bisa memastikan (mungkin diblokir peramban). Coba simpan satu hasil lalu cek Google Sheet.'; }
 };
 $('#inRoster').value = S.roster;
+let editK = -1, openK = -1;   // kelas yang sedang diedit / dibuka di daftar
 function rosterInfo(){
   const tot = S.classes.reduce((n, c) => n + c.siswa.length, 0);
   $('#rosterInfo').textContent = S.classes.length ? `${S.classes.length} kelas, ${tot} siswa.` : '';
-  $('#classList').innerHTML = S.classes.map((c, i) => `<details class="rec"><summary><div class="nm"><b>${esc(c.nama)}</b><span>${c.siswa.length} siswa</span></div></summary><div class="det"><div class="muted" style="margin-bottom:8px">${c.siswa.map(x => x.a + '. ' + esc(x.n)).join('<br>')}</div><button class="btn sm danger" data-cd="${i}">Hapus kelas</button></div></details>`).join('');
+  $('#classList').innerHTML = S.classes.map((c, i) => {
+    const body = editK === i
+      ? `<div class="det"><label class="f" style="margin-top:0">Nama kelas</label><input type="text" data-ek-name value="${esc(c.nama)}" autocomplete="off"><label class="f">Daftar siswa <span style="font-weight:400">(satu per baris: no. absen. nama)</span></label><textarea data-ek-list style="min-height:220px">${esc(c.siswa.map(x => x.a + '. ' + x.n).join('\n'))}</textarea><p class="muted" style="margin:6px 0 0">Baris tanpa nomor otomatis mengikuti nomor sebelumnya. Hasil yang sudah tersimpan tidak berubah, kecuali nama kelasnya ikut diganti.</p><div class="row"><button class="btn" data-ek-cancel>Batal</button><button class="btn primary" data-ek-save="${i}">Simpan perubahan</button></div></div>`
+      : `<div class="det"><div class="muted" style="margin-bottom:8px">${c.siswa.map(x => x.a + '. ' + esc(x.n)).join('<br>')}</div><div class="row"><button class="btn sm" data-ce="${i}">Edit kelas</button><button class="btn sm danger" data-cd="${i}">Hapus kelas</button></div></div>`;
+    return `<details class="rec" ${(i === openK || i === editK) ? 'open' : ''}><summary><div class="nm"><b>${esc(c.nama)}</b><span>${c.siswa.length} siswa</span></div></summary>${body}</details>`;
+  }).join('');
   $('#dlRoster').innerHTML = rosterList().map(r => `<option value="${esc(r.nama)}">`).join('');
   fillKelasSel();
 }
+function saveClassEdit(i){
+  const c = S.classes[i], root = $('#classList').querySelectorAll(':scope > details')[i]; if(!c || !root) return;
+  const nama = root.querySelector('[data-ek-name]').value.trim();
+  const lines = root.querySelector('[data-ek-list]').value.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  if(!nama) return toast('Nama kelas tidak boleh kosong');
+  if(S.classes.some((k, j) => j !== i && k.nama.toLowerCase() === nama.toLowerCase())) return toast('Nama kelas itu sudah dipakai kelas lain', 3000);
+  if(!lines.length) return toast('Isi minimal satu nama siswa');
+  let next = 1; const seen = new Set(), siswa = [];
+  for(const ln of lines){
+    const m = ln.match(/^(\d{1,3})\s*[.)\-–:,\t]\s*(.+)$/), a = m ? +m[1] : next, n = (m ? m[2] : ln).trim();
+    if(!n) continue;
+    if(seen.has(a)) return toast(`No. absen ${a} dipakai dua kali`, 3200);
+    seen.add(a); siswa.push({ a, n }); next = a + 1;
+  }
+  siswa.sort((x, y) => x.a - y.a);
+  const old = c.nama;
+  if(old !== nama){
+    if(String(S.kelasAktif).toLowerCase() === old.toLowerCase()) S.kelasAktif = nama;
+    S.recs.forEach(r => { if((r.kelas || '') === old){ r.kelas = nama; r.synced = false; } });
+  }
+  c.nama = nama; c.siswa = siswa; editK = -1; openK = i;
+  persist(); rosterInfo(); updateBanner(); toast('Kelas ' + nama + ' disimpan');
+}
 $('#classList').addEventListener('click', e => {
+  const ce = e.target.closest('[data-ce]'); if(ce){ editK = openK = +ce.dataset.ce; rosterInfo(); return; }
+  if(e.target.closest('[data-ek-cancel]')){ openK = editK; editK = -1; rosterInfo(); return; }
+  const sv = e.target.closest('[data-ek-save]'); if(sv){ saveClassEdit(+sv.dataset.ekSave); return; }
   const b = e.target.closest('[data-cd]'); if(!b) return; const c = S.classes[+b.dataset.cd];
-  if(confirm('Hapus kelas ' + c.nama + '? (hasil yang sudah tersimpan tidak terhapus)')){ S.classes.splice(+b.dataset.cd, 1); persist(); rosterInfo(); }
+  if(confirm('Hapus kelas ' + c.nama + '? (hasil yang sudah tersimpan tidak terhapus)')){ S.classes.splice(+b.dataset.cd, 1); editK = openK = -1; persist(); rosterInfo(); }
 });
 function parseCSV(t){
   t = t.replace(/^\uFEFF/, ''); const first = t.split(/\r?\n/)[0] || '';
