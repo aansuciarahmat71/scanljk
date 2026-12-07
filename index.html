@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pemindai LJK">
 <title>Pemindai LJK</title>
 <style>
 :root{
@@ -183,10 +189,44 @@ table.ana td.wk{background:var(--warn-l)}
 #ocrOut{min-height:170px;font-size:14px;line-height:1.5;margin-top:6px}
 .ocrbar{height:6px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:8px}
 .ocrbar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+#offPill{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:60;background:#334155;color:#fff;font-size:12px;padding:6px 12px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+#offPill[hidden]{display:none}
+#loginOv{position:fixed;inset:0;z-index:300;background:linear-gradient(160deg,#0f766e,#0b5a54);display:flex;align-items:center;justify-content:center;padding:20px}
+#loginOv[hidden]{display:none}
+#loginOv .box{background:#fff;border-radius:18px;padding:22px 20px;width:100%;max-width:360px;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+#loginOv h1{font-size:20px;margin:0 0 2px;color:#0f1f1d}
+#loginOv p{margin:0 0 14px;color:#5b6f6c;font-size:13px}
+#loginOv label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+#loginOv input{width:100%;font:inherit;padding:11px 12px;border:1px solid #d8e2e0;border-radius:10px;background:#fff;color:#0f1f1d}
+#loginOv .pw{position:relative}
+#loginOv .pw button{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;color:#0f766e;font-weight:600;padding:6px 8px;font-size:13px}
+#loginOv .err{color:#dc2626;font-size:13px;min-height:18px;margin:8px 0 0}
+#loginOv .go{width:100%;margin-top:8px;padding:12px;border:0;border-radius:10px;background:#0f766e;color:#fff;font:inherit;font-weight:700}
+#loginOv .dev{margin-top:14px;text-align:center;color:#5b6f6c;font-size:11px;line-height:1.5}
+.faq{border-top:1px solid var(--line);padding:8px 0}
+.faq:first-of-type{border-top:0}
+.faq summary{cursor:pointer;font-weight:600;list-style:none;padding-right:18px;position:relative}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";position:absolute;right:2px;top:0;color:var(--acc);font-weight:700}
+.faq[open] summary::after{content:"\2212"}
+.faq p{margin:6px 0 2px;color:var(--muted);font-size:13.5px}
 </style>
 <style id="pgStyle"></style>
 </head>
 <body>
+<div id="loginOv" hidden>
+  <form class="box" id="loginForm" autocomplete="on">
+    <h1>Pemindai LJK</h1>
+    <p>Masuk untuk memakai aplikasi.</p>
+    <label for="lgUser">Username</label>
+    <input id="lgUser" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">
+    <label for="lgPass">Password</label>
+    <div class="pw"><input id="lgPass" name="password" type="password" autocomplete="current-password"><button type="button" id="lgShow">Lihat</button></div>
+    <div class="err" id="lgErr" role="alert"></div>
+    <button class="go" type="submit">Masuk</button>
+    <div class="dev">MamatAans &middot; SMANSAMJL</div>
+  </form>
+</div>
 <div id="startOv">
   <div class="box">
     <div class="ic"><svg viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M7 12h10"/></svg></div>
@@ -195,6 +235,7 @@ table.ana td.wk{background:var(--warn-l)}
     <button class="btn primary" id="btnStart" type="button">Mulai</button>
   </div>
 </div>
+<div id="offPill" hidden>Offline &mdash; data tersimpan di perangkat</div>
 <header>
   <h1>Pemindai LJK</h1>
   <div class="sub" id="hdrSub"></div>
@@ -225,7 +266,7 @@ table.ana td.wk{background:var(--warn-l)}
     </div>
     <label class="switch sm"><input type="checkbox" id="auto" checked> Ambil otomatis saat lembar diam &amp; terbaca</label>
     <label class="switch sm"><input type="checkbox" id="autoSave" checked> Langsung simpan setelah terbaca &amp; lanjut lembar berikutnya</label>
-    <label class="switch sm"><input type="checkbox" id="autoClean"> Simpan otomatis lembar yang jelas (batch dari galeri)</label>
+    <label class="switch sm"><input type="checkbox" id="autoClean" checked> Simpan otomatis lembar yang jelas (batch dari galeri)</label>
     <div id="batchInfo" class="check" hidden></div>
     <p class="muted" id="camStatus" style="margin:6px 0 0;font-size:12px">Dekatkan kamera hingga 4 kotak hitam masuk bingkai. Kamera langsung perlu HTTPS; jika tidak jalan, pakai “Foto HP”.</p>
   </div>
@@ -382,6 +423,12 @@ table.ana td.wk{background:var(--warn-l)}
 
 <!-- ============ SETELAN ============ -->
 <section id="v-set" class="view">
+  <div class="card" id="pwaCard">
+    <h2>Pasang aplikasi &amp; mode offline</h2>
+    <p class="muted" id="pwaInfo" style="margin:0 0 8px">Memeriksa...</p>
+    <div class="row"><button class="btn primary" id="btnInstall" hidden>Pasang di layar utama</button></div>
+    <p class="muted" style="margin:8px 0 0">Buka aplikasi ini sekali saat ada internet sampai muncul &ldquo;Siap offline&rdquo;. Setelah itu pemindaian, penilaian, dan penyimpanan hasil berjalan tanpa sinyal. Fitur Google Sheets dan OCR tetap butuh internet.</p>
+  </div>
   <div class="card">
     <h2>1. Cetak lembar jawaban (LJK)</h2>
     <label class="f" for="inFmt" style="margin-top:0">Ukuran LJK</label>
@@ -444,9 +491,32 @@ table.ana td.wk{background:var(--warn-l)}
     </ul>
   </div>
 
+  <div class="card" id="faqCard">
+    <h2>Pertanyaan yang sering ditanyakan</h2>
+    <details class="faq"><summary>Apakah bisa dipakai offline?</summary><p>Bisa. Buka aplikasi sekali saat ada internet sampai di Setelan tertulis &ldquo;Siap offline&rdquo;, lalu pasang di layar utama. Setelah itu memindai, menilai, dan menyimpan hasil berjalan tanpa sinyal. Yang tetap butuh internet: sinkron Google Sheets dan OCR nama.</p></details>
+    <details class="faq"><summary>Maksimal berapa lembar yang bisa dipindai?</summary><p>Tidak ada batas jumlah lembar. Nama, jawaban, dan nilai tiap siswa disimpan sebagai teks yang sangat kecil, jadi ratusan lembar tetap muat. Yang terbatas hanya <b>foto lembar</b> untuk tinjau ulang (memori browser sekitar 5 MB). Bila penuh, foto yang paling lama dihapus otomatis, sedangkan nilainya tetap aman.</p></details>
+    <details class="faq"><summary>Berapa jumlah soal maksimal?</summary><p>50 soal untuk LJK Folio (4 lembar per halaman) dan Setengah A4, serta 75 soal untuk A4 penuh. Pilihan jawaban A sampai E.</p></details>
+    <details class="faq"><summary>Bagaimana cara siswa menandai jawaban?</summary><p>Cukup melingkari atau menyilang huruf, atau menghitamkan bulatannya. Bentuknya boleh tidak rapi. Satu nomor hanya satu pilihan.</p></details>
+    <details class="faq"><summary>Bagaimana kalau siswa ingin mengganti jawaban?</summary><p>Coret huruf yang salah dengan satu garis mendatar (silang, lingkaran, atau bulatan yang dicoret dianggap dibatalkan), lalu tandai huruf yang baru. Aplikasi mengambil huruf yang tidak dicoret.</p></details>
+    <details class="faq"><summary>Bagaimana dengan nomor yang tidak dijawab atau dijawab ganda?</summary><p>Nomor kosong tidak mendapat poin dan dihitung di kolom &ldquo;Kosong&rdquo;. Nomor dengan dua pilihan tanpa coretan dihitung salah dan ditandai oranye agar bisa Anda periksa.</p></details>
+    <details class="faq"><summary>Bagaimana kalau ada yang salah baca?</summary><p>Ketuk huruf yang benar pada gambar hasil pindai sebelum disimpan, atau buka lagi lembar yang sudah tersimpan dari tab Hasil lalu perbaiki.</p></details>
+    <details class="faq"><summary>Kenapa hasil langsung tersimpan?</summary><p>Setelah lembar terbaca, hasil tersimpan otomatis dan kamera siap untuk lembar berikutnya. Menyentuh gambar atau mengubah nama, absen, atau kelas menahan simpan otomatis. Matikan lewat pilihan di bawah kamera bila ingin menyimpan manual.</p></details>
+    <details class="faq"><summary>Tips agar hasil pindai akurat</summary><p>Pastikan keempat penanda hitam di sudut lembar terlihat, cahaya merata tanpa bayangan tangan, kertas tidak terlipat, dan HP tegak lurus di atas lembar.</p></details>
+    <details class="faq"><summary>Di mana data disimpan? Apakah aman jika HP ganti?</summary><p>Data tersimpan di browser HP yang dipakai, tidak dikirim ke mana pun kecuali Anda mengaktifkan Google Sheets. Menghapus data browser atau berganti HP menghilangkan data, dan data tidak sinkron antar perangkat. Unduh CSV setelah ujian selesai sebagai cadangan.</p></details>
+    <details class="faq"><summary>Hasil bisa diunduh dalam format apa?</summary><p>File CSV (hasil siswa dan analisis butir soal) yang bisa dibuka di Excel atau Google Sheets.</p></details>
+    <details class="faq"><summary>Bisa untuk beberapa kelas dan paket soal?</summary><p>Bisa. Daftar siswa bisa diunggah per kelas (Excel atau CSV), dan tersedia sampai 6 paket soal yang dikenali dari kolom Kode Soal di LJK.</p></details>
+    <details class="faq"><summary>Bagaimana mencetak LJK?</summary><p>Buka tab Setelan, pilih ukuran LJK, lalu tekan Cetak / simpan PDF.</p></details>
+  </div>
+
+  <div class="card" id="accCard">
+    <h2>Akun</h2>
+    <p class="muted" style="margin:0 0 8px">Masuk sebagai <b>guru</b>.</p>
+    <div class="row"><button class="btn" id="btnLogout">Keluar</button></div>
+  </div>
+
   <div class="card" id="infoDev">
     <h2>Info pengembang</h2>
-    <p class="muted" style="margin:0;font-size:11px">mamataansv4</p>
+    <p style="margin:0;line-height:1.6"><b>MamatAans</b><br>SMANSAMJL<br>Suport Pengembangan<br>0811243843 (Dana/ShopeePay)</p>
   </div>
 </section>
 </main>
@@ -856,7 +926,7 @@ function detectMarkers(g, w, h, land){
   if(c.length < 4) return null;
   c.sort((a,b) => b.area - a.area); c = c.slice(0, 12);
 
-  let best = null;
+  let best = null; const cands = [];
   const n = c.length;
   for(let a = 0; a < n; a++) for(let b = a+1; b < n; b++) for(let d = b+1; d < n; d++) for(let e = d+1; e < n; e++){
     const q = [c[a], c[b], c[d], c[e]];
@@ -881,7 +951,17 @@ function detectMarkers(g, w, h, land){
     let ar = 0;
     for(let i = 0; i < 4; i++){ const p1 = q[i], p2 = q[(i+1)%4]; ar += p1.cx*p2.cy - p2.cx*p1.cy; }
     ar = Math.abs(ar)/2;
-    if(!best || ar > best.ar) best = { q, ar };
+    /* kecocokan dengan tata letak lembar asli: perbandingan lebar/tinggi antar-penanda dan ukuran penanda terhadap lebar lembar.
+       Kotak hitam milik lembar lain yang menumpuk / tulisan di sekitar lembar tidak cocok dengan tata letak ini. */
+    const wMid = (s0 + s2)/2, hMid = (s1 + s3)/2, shortS = Math.min(wMid, hMid), longS = Math.max(wMid, hMid);
+    const rr = shortS/longS, rsz = (s.reduce((a, b) => a + b, 0)/4)/shortS;
+    let err = 9; for(const [er, ez] of [[0.677, 0.044], [0.676, 0.062], [0.609, 0.089]]) err = Math.min(err, Math.abs(Math.log(rr/er)) + Math.abs(Math.log(rsz/ez)));
+    cands.push({ q, ar, err });
+  }
+  if(cands.length){
+    const minErr = Math.min(...cands.map(x => x.err));
+    const near = cands.filter(x => x.err <= minErr + 0.05);
+    best = (minErr < 0.5 ? near : cands).reduce((a, b) => b.ar > a.ar ? b : a);
   }
   if(!best) return null;
   let q = best.q, hi = -1, rhoMax = 0, others = 0;
@@ -982,11 +1062,26 @@ function readSheet(g, W, H, Hm, N, sens){
       if(st[best] >= 1.7 * second) valid = [best];
     }
     if(!valid.length){   // bentuk tak dikenali, tetapi ada tanda tebal yang jelas (bukan titik/coretan mendatar): pakai yang dominan
-      const st = sh.strength[q], big = [0,1,2,3,4].filter(j => shapes[q][j] !== 'coret' && st[j] >= 0.16 * sh.P);
+      const st = sh.strength[q], big = [0,1,2,3,4].filter(j => shapes[q][j] !== 'coret' && st[j] >= 0.07 * sh.P);
       if(big.length){ const best = big.reduce((x, y) => st[y] > st[x] ? y : x, big[0]); const sec = Math.max(0, ...big.filter(j => j !== best).map(j => st[j])); valid = st[best] >= 1.7 * sec ? [best] : big; }
+    }
+    if(!valid.length){   // satu-satunya tanda di baris ini terbaca 'coret' tetapi sangat tebal (lingkaran/bulatan pensil yang dicoret-coret): bukan pembatalan, anggap jawaban
+      const st = sh.strength[q], heavy = [0,1,2,3,4].filter(j => shapes[q][j] === 'coret' && st[j] >= 0.28 * sh.P);
+      if(heavy.length){ const best = heavy.reduce((x, y) => st[y] > st[x] ? y : x, heavy[0]); const sec = Math.max(0, ...heavy.filter(j => j !== best).map(j => st[j])); valid = st[best] >= 1.7 * sec ? [best] : heavy; }
     }
     if(valid.length) final.push(valid.map(j => LETTERS[j]).join('/'));
     else final.push('');   // tanda tanpa bentuk jelas (titik kecil/coretan) TIDAK dihitung; hanya lingkaran, silang, atau bulatan penuh yang menutupi huruf
+  }
+  /* pensil tipis: baris yang tidak terbaca sama sekali dicoba lagi dengan ambang lebih peka; hanya lingkaran / bulatan tunggal yang diterima */
+  let lastAns = -1; for(let q = 0; q < N; q++) if(final[q].length === 1 && shapes[q].some(x => x === 'lingkaran' || x === 'penuh')) lastAns = q;
+  const empty = []; for(let q = 0; q < lastAns; q++) if(final[q] === '' && !shapes[q].includes('coret')) empty.push(q);   // hanya baris di antara jawaban lain (bukan deretan soal yang memang kosong di akhir)
+  if(empty.length && empty.length < N){
+    const sh2 = readShapes(g, W, H, Hm, N, 0.84);
+    for(const q of empty){
+      const f = [0,1,2,3,4].filter(j => sh2.shapes[q][j] === 'lingkaran' || sh2.shapes[q][j] === 'penuh');
+      const other = [0,1,2,3,4].filter(j => sh2.shapes[q][j] && sh2.shapes[q][j] !== 'coret' && !f.includes(j));
+      if(f.length === 1 && !other.length){ final[q] = LETTERS[f[0]]; shapes[q][f[0]] = sh2.shapes[q][f[0]]; sh.strength[q][f[0]] = sh2.strength[q][f[0]]; }
+    }
   }
   return { answers: final, legacy: answers, shapes, ragu, scores, ink };
 }
@@ -1124,7 +1219,34 @@ function classifyShape(bin, mask, G){
   if(lzM >= 8 && lzM / lzU >= 0.15) return 'tanda';
   return '';
 }
-function readShapes(g, W, H, Hm, N){
+/* ---- templat huruf cetak: topeng dibuat dari lembar kosong yang dirender sendiri (bukan dipelajari dari lembar siswa),
+   sehingga tanda siswa yang berulang di satu kolom tidak pernah dianggap bagian cetakan ---- */
+const TPL = {};
+function tplDims(){ const rw = Math.max(2, SPEC.cellW - 0.7), rh = Math.max(2, SPEC.rowH - 0.7); return { rw, rh, nx: Math.max(16, Math.round(rw/0.14)), ny: Math.max(16, Math.round(rh/0.14)) }; }
+async function buildTemplate(fmt){
+  if(TPL[fmt]) return; const keep = SPEC; useFmt(fmt);
+  try{
+    const svg = sheetSVG(SPEC.maxN, ''); const im = new Image();
+    await new Promise((res, rej) => { im.onload = res; im.onerror = rej; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
+    const vb = (svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/) || [0, SPEC.W, SPEC.H]), sc = 16, cv = document.createElement('canvas'); cv.width = Math.round(vb[1]*sc); cv.height = Math.round(vb[2]*sc);
+    const c = cv.getContext('2d', { willReadFrequently:true }); c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); c.drawImage(im, 0, 0, cv.width, cv.height);
+    const g = grayFrom(c.getImageData(0, 0, cv.width, cv.height).data, cv.width*cv.height), { rw, rh, nx, ny } = tplDims(), q = 4, out = [];
+    for(let j = 0; j < 5; j++){
+      const [cx, cy] = cellCenter(SPEC.maxN, q, j), m = new Uint8Array(nx*ny);
+      for(let iy = 0; iy < ny; iy++) for(let ix = 0; ix < nx; ix++){
+        const x = (cx + (ix + .5)/nx*rw - rw/2)*sc, y = (cy + (iy + .5)/ny*rh - rh/2)*sc;
+        if(bil(g, cv.width, cv.height, x, y) < 140) m[iy*nx + ix] = 1;
+      }
+      out.push(m);
+    }
+    TPL[fmt] = out;
+  }catch(e){ /* tanpa templat: pakai topeng hasil belajar dari lembar */ }
+  SPEC = keep;
+}
+window.TPL_READY = Promise.all(['q4', 'half', 'a4'].map(f => buildTemplate(f).catch(() => {}))).then(() => { try{ useFmt(S.fmt); }catch(e){} });
+
+function readShapes(g, W, H, Hm, N, T){
+  T = T || 0.72;
   const rw = Math.max(2, SPEC.cellW - 0.7), rh = Math.max(2, SPEC.rowH - 0.7);
   const nx = Math.max(16, Math.round(rw/0.14)), ny = Math.max(16, Math.round(rh/0.14)), P = nx*ny, G = shapeGeom(nx, ny);
   const bins = [], cnt = [0,1,2,3,4].map(() => new Uint16Array(P));
@@ -1138,7 +1260,7 @@ function readShapes(g, W, H, Hm, N){
       arrs.push(arr); for(let i = 0; i < P; i += 3) all.push(arr[i]);
     }
     const paper = Math.max(40, median(all)), row = [];
-    arrs.forEach((arr, j) => { const b = new Uint8Array(P); for(let i = 0; i < P; i++) if(arr[i] / paper < 0.72){ b[i] = 1; cnt[j][i]++; } row.push(b); });
+    arrs.forEach((arr, j) => { const b = new Uint8Array(P); for(let i = 0; i < P; i++) if(arr[i] / paper < T){ b[i] = 1; cnt[j][i]++; } row.push(b); });
     bins.push(row);
   }
   // topeng huruf & garis cetak: hanya dari baris yang paling bersih (tinta paling sedikit) pada tiap kolom huruf,
@@ -1147,18 +1269,38 @@ function readShapes(g, W, H, Hm, N){
     const ord = []; for(let q = 0; q < N; q++){ let r = 0; const bq = bins[q][j]; for(let i = 0; i < P; i++) r += bq[i]; ord.push([q, r]); }
     ord.sort((x, y) => x[1] - y[1]);
     const use = ord.slice(0, Math.max(3, Math.ceil(0.4*N))).map(x => x[0]);
-    const m0 = new Uint8Array(P), m1 = new Uint8Array(P);
-    for(let i = 0; i < P; i++){ let c = 0; for(const q of use) c += bins[q][j][i]; if(c >= 0.75*use.length) m0[i] = 1; }
-    for(let iy = 0; iy < ny; iy++) for(let ix = 0; ix < nx; ix++){
-      let on = 0; for(let dy = -1; dy <= 1 && !on; dy++) for(let dx = -1; dx <= 1; dx++){ const x = ix + dx, y = iy + dy; if(x >= 0 && y >= 0 && x < nx && y < ny && m0[y*nx + x]){ on = 1; break; } }
-      m1[iy*nx + ix] = on;
-    }
-    return m1;
+    if(TPL[SPEC.key] && TPL[SPEC.key][j] && TPL[SPEC.key][j].length === P) return TPL[SPEC.key][j];
+    const m0 = new Uint8Array(P);
+    for(let i = 0; i < P; i++){ let c = 0; for(const q of use) c += bins[q][j][i]; if(c >= 0.5*use.length) m0[i] = 1; }
+    return m0;
   });
+  /* topeng per kotak: geser topeng huruf (+-3 piksel) ke posisi yang paling cocok dengan huruf cetak di kotak itu,
+     lalu lebarkan 2 piksel. Mengatasi kertas melengkung / sudut miring sehingga sisa goresan huruf tidak terbaca sebagai tanda. */
+  const DR = (TPL[SPEC.key] && TPL[SPEC.key][0] && TPL[SPEC.key][0].length === P) ? 1 : 2;
+  const maskFor = (q, j) => {
+    const bin = bins[q][j], m0 = masks[j]; let best = -1e9, bdx = 0, bdy = 0;
+    for(let dy = -7; dy <= 7; dy++) for(let dx = -4; dx <= 4; dx++){
+      let hit = 0, miss = 0;
+      for(let iy = 0; iy < ny; iy++){ const sy = iy - dy; if(sy < 0 || sy >= ny) continue;
+        for(let ix = 0; ix < nx; ix++){ const sx = ix - dx; if(sx < 0 || sx >= nx) continue; if(m0[sy*nx + sx]){ if(bin[iy*nx + ix]) hit++; else miss++; } } }
+      const sc = hit - 0.6*miss - 0.02*(Math.abs(dx) + Math.abs(dy));
+      if(sc > best){ best = sc; bdx = dx; bdy = dy; }
+    }
+    const sh = new Uint8Array(P);
+    for(let iy = 0; iy < ny; iy++) for(let ix = 0; ix < nx; ix++){ const sx = ix - bdx, sy = iy - bdy; if(sx >= 0 && sy >= 0 && sx < nx && sy < ny && m0[sy*nx + sx]) sh[iy*nx + ix] = 1; }
+    const out = new Uint8Array(P);
+    for(let iy = 0; iy < ny; iy++) for(let ix = 0; ix < nx; ix++){
+      let on = 0; for(let dy = -DR; dy <= DR && !on; dy++) for(let dx = -DR; dx <= DR; dx++){ const x = ix + dx, y = iy + dy; if(x >= 0 && y >= 0 && x < nx && y < ny && sh[y*nx + x]){ on = 1; break; } }
+      out[iy*nx + ix] = on;
+    }
+    return out;
+  };
+  const cellMask = [];
+  for(let q = 0; q < N; q++) cellMask.push([0,1,2,3,4].map(j => maskFor(q, j)));
   const shapes = [];
-  for(let q = 0; q < N; q++) shapes.push([0,1,2,3,4].map(j => classifyShape(bins[q][j], masks[j], G)));
+  for(let q = 0; q < N; q++) shapes.push([0,1,2,3,4].map(j => classifyShape(bins[q][j], cellMask[q][j], G)));
   const strength = [];
-  for(let q = 0; q < N; q++) strength.push([0,1,2,3,4].map(j => { const b = bins[q][j], mk = masks[j]; let v = 0; for(let i = 0; i < P; i++) if(b[i] && !mk[i]) v += G.lz[i] ? 3 : 1; return v; }));
+  for(let q = 0; q < N; q++) strength.push([0,1,2,3,4].map(j => { const b = bins[q][j], mk = cellMask[q][j]; let v = 0; for(let i = 0; i < P; i++) if(b[i] && !mk[i]) v += G.lz[i] ? 3 : 1; return v; }));
   return { shapes, strength, P };
 }
 
@@ -1524,7 +1666,7 @@ $('#btnNext').onclick = () => goRev(1);
 
 function closeResult(rearm){
   cur = null; $('#resCard').hidden = true; $('#camCard').hidden = false; renderRecent(); updateRevNav();
-  if(rearm){ armed = false; lostCount = 0; stable = 0; }
+  if(rearm){ armed = false; lostCount = 0; stable = 0; capQuad = lastQuad ? lastQuad.map(p => p.slice()) : null; }
 }
 
 $('#res').addEventListener('click', ev => {
@@ -1588,7 +1730,7 @@ $('#inNama').addEventListener('keydown', e => { if(e.key === 'Enter') $('#btnSim
    Kamera
    ===================================================================== */
 const vid = $('#vid'), ov = $('#ov'), capCv = document.createElement('canvas'), smallCv = document.createElement('canvas');
-let stream = null, stable = 0, lastQuad = null, armed = true, lostCount = 0, tabNow = 'scan', loopT = null, busy = false;
+let capQuad = null, stream = null, stable = 0, lastQuad = null, armed = true, lostCount = 0, tabNow = 'scan', loopT = null, busy = false;
 
 function setHint(t, ok){ const h = $('#camHint'); h.textContent = t; h.classList.toggle('ok', !!ok); }
 function beep(){
@@ -1688,12 +1830,17 @@ function loop(){
     stable = moved < 5 ? stable + 1 : 0; lastQuad = det.pts;
     oc.lineWidth = 3; oc.strokeStyle = '#22c55e'; oc.fillStyle = 'rgba(34,197,94,.15)';
     oc.beginPath(); det.pts.forEach((p,i) => i ? oc.lineTo(p[0], p[1]) : oc.moveTo(p[0], p[1])); oc.closePath(); oc.fill(); oc.stroke();
+    if(!armed && capQuad){   // lembar baru digeser masuk (lembar lain yang menumpuk membuat penanda tak pernah 'hilang'): siap membaca lagi
+      const diag = Math.hypot(det.pts[0][0] - det.pts[2][0], det.pts[0][1] - det.pts[2][1]);
+      const shift = Math.max(...det.pts.map((p, i) => Math.hypot(p[0] - capQuad[i][0], p[1] - capQuad[i][1])));
+      if(shift > 0.12*diag){ armed = true; capQuad = null; }
+    }
     if(!armed) setHint('Ganti lembar berikutnya…');
     else if($('#auto').checked){ setHint(stable >= 5 ? 'Membaca…' : 'Terbaca — tahan diam…', true); if(stable >= 5) capture(); }
     else setHint('Terbaca — tekan “Ambil sekarang”', true);
   } else {
     stable = 0; lastQuad = null; lostCount++;
-    if(lostCount >= 4) armed = true;
+    if(lostCount >= 4){ armed = true; capQuad = null; }
     if(det) { oc.strokeStyle = '#f59e0b'; oc.lineWidth = 3; oc.beginPath(); det.pts.forEach((p,i) => i ? oc.lineTo(p[0], p[1]) : oc.moveTo(p[0], p[1])); oc.closePath(); oc.stroke(); setHint('Dekatkan kamera ke LJK'); }
     else setHint('Mencari 4 kotak hitam di sudut LJK…');
   }
@@ -1778,7 +1925,7 @@ $('#btnCam').onclick = startCam;
 $('#btnShot').onclick = capture;
 $('#fileCam').onchange = e => { handleFile(e.target.files[0]); e.target.value = ''; };
 $('#fileGal').onchange = e => { handleFiles(e.target.files); e.target.value = ''; };
-$('#auto').checked = S.auto; $('#autoClean').checked = LS.get('ljk.autoClean', false); $('#autoClean').onchange = e => LS.set('ljk.autoClean', e.target.checked);
+$('#auto').checked = S.auto; $('#autoClean').checked = LS.get('ljk.autoClean2', true); $('#autoClean').onchange = e => LS.set('ljk.autoClean2', e.target.checked);
 $('#auto').onchange = () => { S.auto = $('#auto').checked; persist(); };
 
 /* =====================================================================
@@ -2117,10 +2264,11 @@ function addToClasses(list, def){
   return m.size;
 }
 function loadXLSX(){
+  /* pustaka Excel ikut dibundel (xlsx.full.min.js, tersimpan di cache offline); CDN hanya cadangan bila file lokal tak ada */
   return new Promise((res, rej) => {
     if(window.XLSX) return res(window.XLSX);
-    const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
-    sc.onload = () => res(window.XLSX); sc.onerror = () => rej(new Error('xlsx')); document.head.appendChild(sc);
+    const add = (src, fail) => { const sc = document.createElement('script'); sc.src = src; sc.onload = () => window.XLSX ? res(window.XLSX) : fail(); sc.onerror = fail; document.head.appendChild(sc); };
+    add('xlsx.full.min.js', () => add('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js', () => rej(new Error('xlsx'))));
   });
 }
 $('#fileRoster').onchange = async e => {
@@ -2421,7 +2569,44 @@ function updateBanner(){
   $('#hdrSub').innerHTML = `${S.ujian ? esc(S.ujian) + '<br>' : ''}${kAk ? 'Kelas ' + esc(kAk.nama) + ' · ' : ''}${S.recs.length} lembar · ${S.N} soal${S.packs.length > 1 ? ' · ' + S.packs.length + ' paket' : ''}`;
 }
 updateBanner(); renderKey(); rosterInfo(); renderRecent();
-if('serviceWorker' in navigator){ /* sengaja tidak dipakai: satu file saja */ }
+/* ---- Login (akun tetap, sementara tanpa langganan) ---- */
+(function(){
+  const ov = $('#loginOv'), f = $('#loginForm'), err = $('#lgErr');
+  const OK = btoa('guru:baikhati');
+  const inside = () => LS.get('ljk.login', false) === true;
+  const sync = () => { ov.hidden = inside(); if(!inside()) setTimeout(() => { try{ $('#lgUser').focus(); }catch(e){} }, 50); };
+  f.onsubmit = e => {
+    e.preventDefault();
+    const u = $('#lgUser').value.trim().toLowerCase(), p = $('#lgPass').value;
+    if(btoa(u + ':' + p) === OK){ LS.set('ljk.login', true); err.textContent = ''; $('#lgPass').value = ''; sync(); }
+    else { err.textContent = 'Username atau password salah.'; $('#lgPass').select(); }
+  };
+  $('#lgShow').onclick = () => { const p = $('#lgPass'), h = p.type === 'password'; p.type = h ? 'text' : 'password'; $('#lgShow').textContent = h ? 'Sembunyikan' : 'Lihat'; };
+  $('#btnLogout').onclick = () => { LS.set('ljk.login', false); try{ stopCam && stopCam(); }catch(e){} sync(); };
+  sync();
+})();
+
+/* ---- Mode offline (PWA) ---- */
+(function(){
+  const info = $('#pwaInfo'), btn = $('#btnInstall'), pill = $('#offPill');
+  const online = () => { pill.hidden = navigator.onLine; };
+  addEventListener('online', online); addEventListener('offline', online); online();
+  let deferred = null;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; btn.hidden = false; });
+  btn.onclick = async () => { if(!deferred) return; deferred.prompt(); try{ await deferred.userChoice; }catch(e){} deferred = null; btn.hidden = true; };
+  addEventListener('appinstalled', () => { btn.hidden = true; toast('Aplikasi terpasang di layar utama', 2500); });
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if(!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)){
+    info.textContent = location.protocol === 'file:' ? 'Mode offline tidak tersedia saat file dibuka langsung dari penyimpanan. Buka lewat alamat web (https) dari hosting.' : 'Browser ini tidak mendukung mode offline.';
+    return;
+  }
+  const ready = () => { info.textContent = (standalone ? 'Berjalan sebagai aplikasi. ' : '') + 'Siap offline \u2713 \u2014 aplikasi tersimpan di perangkat ini.'; };
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    if(reg.active && navigator.serviceWorker.controller) ready(); else info.textContent = 'Menyiapkan mode offline...';
+    navigator.serviceWorker.ready.then(() => { ready(); });
+    reg.addEventListener('updatefound', () => { const nw = reg.installing; if(nw) nw.addEventListener('statechange', () => { if(nw.state === 'installed' && navigator.serviceWorker.controller) toast('Versi baru siap. Tutup lalu buka lagi aplikasi untuk memakainya.', 4500); }); });
+  }).catch(() => { info.textContent = 'Mode offline gagal diaktifkan di perangkat ini.'; });
+})();
 
 window.LJK = { analyzeCanvas, sheetSVG, SPEC, cellCenter, S, detectMarkers, readSheet, scoreOf };
 
