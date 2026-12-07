@@ -1,0 +1,23 @@
+PEMINDAI LJK - VERSI OFFLINE (PWA)
+
+ISI FOLDER (semua harus ikut diunggah, satu folder):
+  index.html              aplikasi
+  sw.js                   penyimpan offline (service worker)
+  manifest.webmanifest    data pemasangan aplikasi
+  icon-192.png, icon-512.png, icon-maskable-512.png
+  xlsx.full.min.js        pustaka Excel (agar unggah/unduh Excel jalan offline)
+  vercel.json             pengaturan cache untuk Vercel
+
+PASANG KE VERCEL
+  1. Ganti isi proyek canljk-phi di Vercel/GitHub dengan semua berkas ini (index.html menggantikan berkas lama).
+  2. Deploy ulang.
+
+PEMAKAIAN DI HP GURU
+  1. Buka alamat aplikasi saat ada internet. Di tab Setelan akan muncul "Siap offline".
+  2. Tekan "Pasang di layar utama" (atau menu Chrome > Instal aplikasi).
+  3. Setelah itu aplikasi bisa dibuka dan dipakai tanpa sinyal.
+
+MEMPERBARUI VERSI
+  Bila index.html diganti, ubah VERSION di sw.js (mis. ljk-v18-2) sebelum deploy, supaya HP guru mengambil versi baru.
+
+YANG TETAP BUTUH INTERNET: sinkron Google Sheets, OCR nama (dimuat dari CDN, tersimpan setelah pertama dipakai), login/cek langganan (nanti).
