@@ -1,6 +1,6 @@
 /* Service worker Pemindai LJK: cache-first untuk berkas aplikasi (offline penuh), diperbarui di latar belakang saat online.
    Naikkan VERSION setiap kali berkas aplikasi diganti agar perangkat guru mengambil versi baru. */
-const VERSION = 'ljk-v18-5';
+const VERSION = 'ljk-v18-7';
 const SHELL = ['./', './index.html', './xlsx.full.min.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
