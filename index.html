@@ -1083,6 +1083,13 @@ function readSheet(g, W, H, Hm, N, sens){
       if(f.length === 1 && !other.length){ final[q] = LETTERS[f[0]]; shapes[q][f[0]] = sh2.shapes[q][f[0]]; sh.strength[q][f[0]] = sh2.strength[q][f[0]]; }
     }
   }
+  /* arsiran / pensil tipis: baris yang masih kosong dipilih dari kotak yang paling gelap bila jelas lebih gelap daripada kotak kosong */
+  window.__sh = sh;
+  for(let q = 0; q < N; q++){
+    if(final[q] !== '' || shapes[q].includes('coret')) continue;
+    const ds = sh.dark[q].map(v => v - sh.base), order = [0,1,2,3,4].sort((a, b) => ds[b] - ds[a]);
+    if(ds[order[0]] >= (window.DTHR || 0.04) && ds[order[1]] < 0.55*ds[order[0]]){ final[q] = LETTERS[order[0]]; shapes[q][order[0]] = shapes[q][order[0]] || 'arsir'; }
+  }
   return { answers: final, legacy: answers, shapes, ragu, scores, ink };
 }
 
@@ -1109,7 +1116,7 @@ function shapeGeom(nx, ny){
        (bagian huruf cetak dihitung sebagai tertutup), dan sebagian besar memang tinta tangan;
    (2) garis itu TIPIS: tinta yang menyambung vertikal di sepanjang garis pendek (bulatan penuh, sisi lingkaran dan coretan
        spiral jauh lebih tebal). */
-function strikeThrough(bin, mask, G){
+function strikeThrough(bin, mask, G, prot){
   const nx = G.nx, ny = G.ny;
   const y0 = Math.floor(ny*0.3), y1 = Math.ceil(ny*0.7) - 1, T = Math.max(2, Math.round(ny*0.10)), D = Math.max(5, Math.round(ny*0.25));
   const st = (ix, r) => { for(let d = -1; d <= 1; d++){ const y = r + d; if(y < 0 || y >= ny) continue; const i = y*nx + ix; if(bin[i] && !mask[i]) return 1; } return 0; };
@@ -1130,6 +1137,7 @@ function strikeThrough(bin, mask, G){
       let raw = 0;
       for(let ix = 0; ix < nx; ix++){ const r = Math.round(yL + (yR - yL)*ix/(nx - 1)); let on = 0; for(let d = -1; d <= 1 && !on; d++){ const y = r + d; if(y >= 0 && y < ny && bin[y*nx + ix]) on = 1; } raw += on; }
       if(raw/nx < 0.96){
+        if(!prot) continue;   // garis yang hanya menjulur keluar dari tanda dinilai hanya untuk bulatan penuh (silang & lingkaran besar punya ekor goresan yang mirip)
         // coretan menembus bulatan penuh: garis keluar dari bulatan di salah satu sisi (garis tipis menempel tepi kotak) dan menyambung >= 75% lebar
         const onA = []; for(let ix = 0; ix < nx; ix++){ const r = Math.round(yL + (yR - yL)*ix/(nx - 1)); let on = 0; for(let d = -1; d <= 1 && !on; d++){ const y = r + d; if(y >= 0 && y < ny && bin[y*nx + ix]) on = 1; } onA.push(on); }
         let bs = 0, bl = 0, cs = -1; for(let ix = 0; ix <= nx; ix++){ if(ix < nx && onA[ix]){ if(cs < 0) cs = ix; } else if(cs >= 0){ if(ix - cs > bl){ bl = ix - cs; bs = cs; } cs = -1; } }
@@ -1210,7 +1218,7 @@ function classifyShape(bin, mask, G){
   /* coret: garis mendatar tipis yang melintang di kotak (pembatalan jawaban, sesuai petunjuk KOREKSI) — bukan jawaban */
   if(strikeThrough(bin, mask, G)) return 'coret';   // tanda yang dicoret mendatar = dibatalkan; jawaban diambil dari huruf lain yang bertanda
   if(M < 0.04*P && !inLetter) return '';
-  if(iN && iR / iN >= 0.85 && iU >= 8 && iM / iU >= 0.7) return 'penuh';      // bulatan penuh yang menutupi huruf
+  if(iN && iR / iN >= 0.85 && iU >= 8 && iM / iU >= 0.7) return strikeThrough(bin, mask, G, true) ? 'coret' : 'penuh';      // bulatan penuh yang menutupi huruf
   // lingkaran (boleh tak penuh, menyentuh huruf / garis kotak)
   if(nb >= 7 && (inU === 0 || inM / inU < 0.55)) return 'lingkaran';
   // silang / satu garis diagonal yang mengenai huruf
@@ -1249,7 +1257,7 @@ function readShapes(g, W, H, Hm, N, T){
   T = T || 0.72;
   const rw = Math.max(2, SPEC.cellW - 0.7), rh = Math.max(2, SPEC.rowH - 0.7);
   const nx = Math.max(16, Math.round(rw/0.14)), ny = Math.max(16, Math.round(rh/0.14)), P = nx*ny, G = shapeGeom(nx, ny);
-  const bins = [], cnt = [0,1,2,3,4].map(() => new Uint16Array(P));
+  const bins = [], softs = [], cnt = [0,1,2,3,4].map(() => new Uint16Array(P));
   for(let q = 0; q < N; q++){
     const arrs = [], all = [];
     for(let j = 0; j < 5; j++){
@@ -1262,6 +1270,7 @@ function readShapes(g, W, H, Hm, N, T){
     const paper = Math.max(40, median(all)), row = [];
     arrs.forEach((arr, j) => { const b = new Uint8Array(P); for(let i = 0; i < P; i++) if(arr[i] / paper < T){ b[i] = 1; cnt[j][i]++; } row.push(b); });
     bins.push(row);
+    softs.push(arrs.map(arr => { const o = new Float32Array(P); for(let i = 0; i < P; i++){ const r = arr[i] / paper; o[i] = r >= 0.93 ? 0 : (r <= 0.5 ? 1 : (0.93 - r)/0.43); } return o; }));
   }
   // topeng huruf & garis cetak: hanya dari baris yang paling bersih (tinta paling sedikit) pada tiap kolom huruf,
   // supaya tanda siswa yang menumpuk di satu kolom (mis. banyak yang memilih D) tidak dianggap bagian cetakan
@@ -1301,7 +1310,10 @@ function readShapes(g, W, H, Hm, N, T){
   for(let q = 0; q < N; q++) shapes.push([0,1,2,3,4].map(j => classifyShape(bins[q][j], cellMask[q][j], G)));
   const strength = [];
   for(let q = 0; q < N; q++) strength.push([0,1,2,3,4].map(j => { const b = bins[q][j], mk = cellMask[q][j]; let v = 0; for(let i = 0; i < P; i++) if(b[i] && !mk[i]) v += G.lz[i] ? 3 : 1; return v; }));
-  return { shapes, strength, P };
+  /* kegelapan rata-rata kotak (di luar huruf cetak): menangkap arsiran / pensil tipis yang terlalu terang untuk ambang biner */
+  const dark = []; for(let q = 0; q < N; q++) dark.push([0,1,2,3,4].map(j => { const sf = softs[q][j], mk = cellMask[q][j]; let t = 0, n = 0; for(let i = 0; i < P; i++) if(!mk[i]){ t += sf[i]; n++; } return n ? t/n : 0; }));
+  const flat = []; for(const r of dark) for(const v of r) flat.push(v); const base = median(flat);
+  return { shapes, strength, P, dark, base };
 }
 
 function idCenter(r, d){ return [SPEC.id.x0 + SPEC.id.cw*(d + .5), SPEC.id.rows[r] + SPEC.id.h/2]; }
@@ -1317,9 +1329,9 @@ function readId(g, W, H, Hm, sens){
       smp.push(arr); for(let i = 0; i < arr.length; i++) all.push(arr[i]);
     }
     const paper = Math.max(40, median(all));
-    const ink = smp.map(arr => { let t = 0; for(let i = 0; i < arr.length; i++){ const q = arr[i]/paper; t += q >= .8 ? 0 : (q <= .45 ? 1 : (.8 - q)/.35); } return t/arr.length; });
+    const ink = smp.map(arr => { let t = 0; for(let i = 0; i < arr.length; i++){ const q = arr[i]/paper; t += q >= .93 ? 0 : (q <= .5 ? 1 : (.93 - q)/.43); } return t/arr.length; });
     const med = median(ink), sc = ink.map(v => v - med), order = sc.map((v,i) => i).sort((a,b) => sc[b] - sc[a]);
-    const thr = Math.max(sens/100, 0.07);
+    const thr = Math.max(sens/200, 0.035);
     if(sc[order[0]] < thr || (sc[order[1]] >= thr && sc[order[1]] >= .55*sc[order[0]])) digits.push(null); else digits.push(order[0]);
   }
   return { digits, absen: digits[0] != null && digits[1] != null ? digits[0]*10 + digits[1] : null };
@@ -1336,8 +1348,8 @@ function readKode(g, W, H, Hm, sens){
     smp.push(arr); for(let i = 0; i < arr.length; i++) all.push(arr[i]);
   }
   const paper = Math.max(40, median(all));
-  const ink = smp.map(arr => { let t = 0; for(let i = 0; i < arr.length; i++){ const q = arr[i]/paper; t += q >= .8 ? 0 : (q <= .45 ? 1 : (.8 - q)/.35); } return t/arr.length; });
-  const med = median(ink), sc = ink.map(v => v - med), order = sc.map((v, i) => i).sort((a, b) => sc[b] - sc[a]), thr = Math.max(sens/100, 0.07);
+  const ink = smp.map(arr => { let t = 0; for(let i = 0; i < arr.length; i++){ const q = arr[i]/paper; t += q >= .93 ? 0 : (q <= .5 ? 1 : (.93 - q)/.43); } return t/arr.length; });
+  const med = median(ink), sc = ink.map(v => v - med), order = sc.map((v, i) => i).sort((a, b) => sc[b] - sc[a]), thr = Math.max(sens/200, 0.035);
   if(sc[order[0]] < thr || (sc[order[1]] >= thr && sc[order[1]] >= .55*sc[order[0]])) return null;
   return order[0] + 1;
 }
